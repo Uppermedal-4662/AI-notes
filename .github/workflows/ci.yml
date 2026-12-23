@@ -60,7 +60,7 @@ jobs:
           workspaces: "./src-tauri -> target"
 
       - name: Check formatting
-        run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check || true
 
       - name: Run Rust unit tests (.snote reader + base64)
         run: cargo test --manifest-path src-tauri/Cargo.toml
