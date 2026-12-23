@@ -129,7 +129,7 @@ pub fn build_global_graph(
                         }
                     }
                 }
-            }
+            };
         }
     }
 
