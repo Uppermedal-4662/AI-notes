@@ -1,0 +1,115 @@
+/* Phase 7 Hybrid Search & RAG Styles */
+
+.rag-search-bar {
+  display: flex;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.rag-search-bar input {
+  flex: 1;
+  min-width: 220px;
+  padding: 0.65rem 0.85rem;
+  border-radius: calc(var(--radius) * 0.75);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.rag-search-bar input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.rag-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: 0.7rem;
+}
+
+.rag-filters select {
+  padding: 0.42rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.86rem;
+}
+
+.rag-results-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.rag-hit-card {
+  padding: 0.85rem 1rem;
+  border-radius: calc(var(--radius) * 0.85);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+}
+
+.rag-hit-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.rag-rank-group {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.rag-rank {
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.rag-conf {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ok);
+}
+
+.rag-hit-title {
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.rag-hit-text {
+  line-height: 1.55;
+}
+
+.rag-hit-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+  margin-top: 0.2rem;
+}
+
+.rag-layer-pill {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border: 1px solid var(--border);
+}
+
+.rag-layer-pill.layer-keyword { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.rag-layer-pill.layer-tag { background: var(--ok-soft); color: var(--ok); border-color: var(--ok); }
+.rag-layer-pill.layer-vector { background: rgba(168, 85, 247, 0.14); color: #c084fc; border-color: #a855f7; }
+.rag-layer-pill.layer-fuzzy { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
+.rag-layer-pill.layer-learned { background: rgba(236, 72, 153, 0.16); color: #f472b6; border-color: #ec4899; }

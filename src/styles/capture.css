@@ -1,0 +1,43 @@
+/* Phase 2 Capture View Styles */
+
+.capture-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: center;
+}
+
+.danger-btn {
+  border-radius: 9px;
+  padding: 0.58rem 1rem;
+  cursor: pointer;
+  font-weight: 600;
+  border: 1px solid var(--err);
+  background: var(--err-soft);
+  color: var(--err);
+}
+
+.danger-btn:disabled,
+.primary-btn:disabled,
+.secondary-btn:disabled,
+.ghost-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.secondary-btn.is-paused {
+  border-color: var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.target-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.target-row select {
+  flex: 1;
+  min-width: 0;
+}

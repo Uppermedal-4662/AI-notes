@@ -1,0 +1,1 @@
+Offline lecture note maker, Obsidian studio & .snote viewer

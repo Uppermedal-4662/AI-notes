@@ -1,0 +1,11 @@
+AutoNotes is a free, open-source, privacy-first lecture note maker, Obsidian-compatible Markdown vault studio, and .snote viewer.
+
+Features:
+- OS-level screen & playback audio capture (independent video/audio pause controls, zero DRM-bypass code)
+- Local CPU page-change detection with accidental-flip debounce, ROI page-number reading, and perceptual hash swap-back merging
+- Multi-speaker & overlapping speech subtitle creation + standalone live/recorded auto-sync subtitle overlay
+- Bring-your-own-key multi-provider AI router (OpenRouter, Google Gemini, Groq, DeepSeek, Qwen, Moonshot, Zhipu, SiliconFlow, or local custom) with per-task & per-subject model selection
+- Dual-mode Smart & Personal .snote ZIP packages with offline math, Manim-style procedural diagrams, dynamic bounding-box overlays, and fallback PDF
+- Offline 3-layer hybrid RAG search with auto-learning re-ranking
+- Built-in Obsidian Markdown studio ([[wikilinks]], backlinks, callouts) + Local & Global interactive knowledge graphs
+- Post-install Theme & Layout Studio (no proprietary SDKs, no trackers, no ads).

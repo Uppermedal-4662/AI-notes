@@ -1,0 +1,270 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://autonotes.local/schemas/snote-note.schema.json",
+  "title": "AutoNotes .snote Note Payload (v1.0)",
+  "description": "Structured Smart Notes (long theory) or Personal Notes (interleaved pages + quick revision) payload.",
+  "type": "object",
+  "required": [
+    "mode",
+    "source_lock"
+  ],
+  "properties": {
+    "mode": {
+      "type": "string",
+      "enum": [
+        "smart",
+        "personal"
+      ]
+    },
+    "source_lock": {
+      "type": "object",
+      "required": [
+        "allowed_sources"
+      ],
+      "properties": {
+        "allowed_sources": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "teacher_subtitles",
+              "board_image",
+              "web_verified"
+            ]
+          }
+        }
+      }
+    },
+    "sections": {
+      "type": "array",
+      "description": "Smart Notes ordered long-form sections (theory, examples, doubts, brainstorming, quizzes, tricks, assignments).",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "heading",
+          "lines"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "page_summary",
+              "theory",
+              "exam_point",
+              "doubt_qa",
+              "brainstorming",
+              "quiz",
+              "practice_question",
+              "teacher_trick",
+              "assignment",
+              "next_class_log"
+            ]
+          },
+          "heading": {
+            "type": "string"
+          },
+          "page_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "line_id",
+                "text",
+                "source_refs",
+                "tags"
+              ],
+              "properties": {
+                "line_id": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "latex": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source_refs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "box_links": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "term_refs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "page_explanations": {
+      "type": "array",
+      "description": "Personal Notes interleaved sequence: show board page(s) first, then short explanation.",
+      "items": {
+        "type": "object",
+        "required": [
+          "group_id",
+          "pages",
+          "summary_lines",
+          "source_refs"
+        ],
+        "properties": {
+          "group_id": {
+            "type": "string"
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 1
+          },
+          "summary_lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source_refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          }
+        }
+      }
+    },
+    "boxes": {
+      "type": "array",
+      "description": "Dynamic bounding-box coordinates pointing at compressed page images.",
+      "items": {
+        "type": "object",
+        "required": [
+          "box_id",
+          "box_number",
+          "page",
+          "x",
+          "y",
+          "w",
+          "h",
+          "label"
+        ],
+        "properties": {
+          "box_id": {
+            "type": "string"
+          },
+          "box_number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "x": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "w": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "h": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "procedural_diagrams": {
+      "type": "array",
+      "description": "Lightweight Manim-inspired procedural drawing specs used when board photo crops are unnecessary.",
+      "items": {
+        "type": "object",
+        "required": [
+          "diagram_id",
+          "renderer",
+          "spec"
+        ],
+        "properties": {
+          "diagram_id": {
+            "type": "string"
+          },
+          "renderer": {
+            "type": "string",
+            "enum": [
+              "svg_spec",
+              "canvas_2d_spec"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "spec": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "local_graph": {
+      "type": "object",
+      "properties": {
+        "nodes": {
+          "type": "array"
+        },
+        "edges": {
+          "type": "array"
+        }
+      }
+    },
+    "next_class_notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

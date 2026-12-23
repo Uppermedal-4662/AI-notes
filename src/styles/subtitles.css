@@ -1,0 +1,75 @@
+/* Phase 4 Subtitle Overlay & Player Styles */
+
+.sub-overlay-bar {
+  background: rgba(11, 15, 22, 0.94);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1rem 1.2rem;
+  min-height: 92px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
+.sub-overlay-meta {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  text-transform: uppercase;
+}
+
+.sub-overlay-text {
+  font-size: 18px;
+  font-weight: 550;
+  color: #f4f7fb;
+  line-height: 1.45;
+}
+
+.sub-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 0.75rem;
+}
+
+.sub-cue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  max-height: 320px;
+  overflow-y: auto;
+  margin-top: 0.65rem;
+}
+
+.sub-cue-row {
+  padding: 0.58rem 0.8rem;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.sub-cue-row.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.sub-cue-row.is-overlap {
+  border-left: 3px solid var(--warn);
+}
+
+.sub-cue-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.25rem;
+}
+
+.badge-warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}

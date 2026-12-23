@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://autonotes.local/schemas/snote-manifest.schema.json",
+  "title": "AutoNotes .snote Manifest (v1.0)",
+  "description": "Metadata and file inventory inside manifest.json of every .snote ZIP archive.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "note_id",
+    "mode",
+    "title",
+    "learning_policy",
+    "page_count",
+    "created_at",
+    "updated_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+$"
+    },
+    "note_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "smart",
+        "personal"
+      ]
+    },
+    "learning_policy": {
+      "type": "string",
+      "enum": [
+        "offline_app_only",
+        "cloud_sync_mutable"
+      ],
+      "description": "offline_app_only prevents search re-ranking feedback from modifying the .snote file itself."
+    },
+    "title": {
+      "type": "object",
+      "required": [
+        "batch_name",
+        "subject",
+        "topic",
+        "teacher_name",
+        "class_date",
+        "display_title"
+      ],
+      "properties": {
+        "batch_name": {
+          "type": "string"
+        },
+        "class_number": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "subject": {
+          "type": "string"
+        },
+        "topic": {
+          "type": "string"
+        },
+        "teacher_name": {
+          "type": "string"
+        },
+        "class_date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "platform": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "duration_seconds": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "display_title": {
+          "type": "string"
+        }
+      }
+    },
+    "page_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "page_groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "group_id",
+          "pages",
+          "label"
+        ],
+        "properties": {
+          "group_id": {
+            "type": "string"
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "minItems": 1
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "updated_at": {
+      "type": "string"
+    },
+    "source_lock_verified": {
+      "type": "boolean"
+    },
+    "checkpoint_count": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

@@ -1,0 +1,45 @@
+[package]
+name = "autonotes"
+version = "0.3.0"
+description = "Free, open-source lecture note maker and interactive .snote viewer"
+authors = ["AutoNotes Contributors"]
+license = "MIT"
+edition = "2021"
+
+# Library target is required for Tauri v2 Android/iOS mobile builds.
+[lib]
+name = "autonotes_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# Core Tauri v2 runtime
+tauri = { version = "2", features = [] }
+
+# Official Tauri v2 plugins
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+
+# Serialization for .snote manifests, capture sessions, page timelines, and IPC payloads
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Pure-Rust ZIP deflate reader (zero OpenSSL/zlib C cross-compile issues)
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+# Pure-Rust image decoding, resizing, perceptual hashing & WebP encoding (image-webp)
+image = { version = "0.25", default-features = false, features = ["png", "webp", "jpeg"] }
+
+# Windows OS-level capture (WASAPI loopback + Windows Graphics Capture / DXGI)
+[target.'cfg(target_os = "windows")'.dependencies]
+cpal = "0.18"
+xcap = { version = "0.9", features = ["wgc"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://autonotes.local/schemas/snote-search-index.schema.json",
+  "title": "AutoNotes Line-Level Hybrid Search Index (v1.0)",
+  "description": "Factual line-level tags, exact text chunks, and optional embedding vectors for offline BM25 + tag + vector hybrid RAG.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "note_id",
+    "lines"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+$"
+    },
+    "note_id": {
+      "type": "string"
+    },
+    "embedding_model": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "line_id",
+          "page",
+          "text",
+          "tags",
+          "keywords",
+          "base_weight"
+        ],
+        "properties": {
+          "line_id": {
+            "type": "string"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "section_kind": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "description": "Factual concept tags only (no guessed user search queries).",
+            "items": {
+              "type": "string"
+            }
+          },
+          "keywords": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source_ref": {
+            "type": "string"
+          },
+          "base_weight": {
+            "type": "number",
+            "minimum": 0
+          },
+          "vector": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    }
+  }
+}

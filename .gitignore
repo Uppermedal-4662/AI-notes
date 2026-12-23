@@ -1,0 +1,47 @@
+# Node / frontend tooling
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# Rust / Tauri build artifacts
+src-tauri/target/
+src-tauri/gen/schemas/
+src-tauri/gen/android/
+src-tauri/gen/apple/
+Cargo.lock
+
+# Generated local study artifacts (never commit personal class recordings/notes)
+*.snote
+*.srt
+*.vtt
+*.wav
+*.pcm
+*.webp
+recordings_tmp/
+library/
+dictionary/
+graph/
+exports/
+sample_output/
+
+# Secrets & signing keys (BYO-key & Android release signing)
+.env
+.env.*
+*.key
+*.pem
+*.keystore
+*.jks
+google-services.json
+
+# Python caches
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
