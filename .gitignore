@@ -20,7 +20,7 @@ Cargo.lock
 recordings_tmp/
 library/
 dictionary/
-graph/
+/graph/
 exports/
 sample_output/
 
