@@ -9,6 +9,7 @@
 //! - 3-Layer Hybrid Search & Auto-Learning RAG (offline-immutable vs. cloud-mutable)
 //! - Built-in Obsidian Markdown Vault + Local/Global Knowledge Graphs.
 
+mod backup;
 mod base64_util;
 mod builder;
 mod capture;
@@ -22,9 +23,10 @@ mod vault;
 use builder::dictionary::{StudyDictEntry, StudyDictionary};
 use builder::packager::{BuiltSnoteResult, SnoteBuildRequest};
 use builder::SessionPipelineInput;
+use backup::{BackupExportResult, BackupRestoreResult};
 use capture::{
-    CaptureManager, CaptureStatus, CaptureTarget, PauseUpdateRequest, SessionManifest,
-    StartCaptureRequest,
+    CaptureManager, CaptureSessionSummary, CaptureStatus, CaptureTarget, PauseUpdateRequest,
+    SessionManifest, StartCaptureRequest,
 };
 use detector::{PageDetectorConfig, PageTimeline};
 use graph::KnowledgeGraph;
@@ -63,6 +65,7 @@ struct WorkspaceDirs {
     exports: String,
     search: String,
     vault: String,
+    backups: String,
 }
 
 fn push_if_snote_file(queue: &PendingOpenQueue, candidate: &str) {
@@ -100,48 +103,56 @@ fn drain_android_incoming_marker(app: &AppHandle, queue: &PendingOpenQueue) {
     }
 }
 
+fn resolve_user_visible_root(internal_root: &Path) -> PathBuf {
+    #[cfg(target_os = "android")]
+    {
+        let public_docs = PathBuf::from("/storage/emulated/0/Documents/AutoNotes");
+        if std::fs::create_dir_all(&public_docs).is_ok() {
+            let probe = public_docs.join(".autonotes_write_probe");
+            if std::fs::write(&probe, b"ok").is_ok() {
+                let _ = std::fs::remove_file(&probe);
+                return public_docs;
+            }
+        }
+    }
+    internal_root.to_path_buf()
+}
+
 fn ensure_workspace_dirs(app: &AppHandle) -> Result<WorkspaceDirs, String> {
-    let root: PathBuf = app
+    let internal_root: PathBuf = app
         .path()
         .app_data_dir()
         .map_err(|err| format!("Failed resolving app data directory: {err}"))?;
-
-    let names = [
-        "library",
-        "subtitles",
-        "dictionary",
-        "graph",
-        "recordings_tmp",
-        "exports",
-        "search",
-        "vault",
-    ];
-    std::fs::create_dir_all(&root).map_err(|err| {
+    std::fs::create_dir_all(&internal_root).map_err(|err| {
         format!(
-            "Failed creating root workspace dir '{}': {err}",
-            root.display()
+            "Failed creating internal workspace dir '{}': {err}",
+            internal_root.display()
         )
     })?;
 
-    let mut paths = Vec::with_capacity(names.len());
-    for name in names {
-        let sub = root.join(name);
+    // On Android, place user-facing folders in /storage/emulated/0/Documents/AutoNotes
+    // when permitted by the OS, falling back safely to internal app_data_dir.
+    let visible_root = resolve_user_visible_root(&internal_root);
+
+    let make_dir = |base: &Path, name: &str| -> Result<String, String> {
+        let sub = base.join(name);
         std::fs::create_dir_all(&sub).map_err(|err| {
             format!("Failed creating workspace dir '{}': {err}", sub.display())
         })?;
-        paths.push(sub.to_string_lossy().to_string());
-    }
+        Ok(sub.to_string_lossy().to_string())
+    };
 
     Ok(WorkspaceDirs {
-        root: root.to_string_lossy().to_string(),
-        library: paths[0].clone(),
-        subtitles: paths[1].clone(),
-        dictionary: paths[2].clone(),
-        graph: paths[3].clone(),
-        recordings_tmp: paths[4].clone(),
-        exports: paths[5].clone(),
-        search: paths[6].clone(),
-        vault: paths[7].clone(),
+        root: visible_root.to_string_lossy().to_string(),
+        library: make_dir(&visible_root, "library")?,
+        subtitles: make_dir(&visible_root, "subtitles")?,
+        dictionary: make_dir(&visible_root, "dictionary")?,
+        graph: make_dir(&visible_root, "graph")?,
+        recordings_tmp: make_dir(&internal_root, "recordings_tmp")?,
+        exports: make_dir(&visible_root, "exports")?,
+        search: make_dir(&internal_root, "search")?,
+        vault: make_dir(&visible_root, "vault")?,
+        backups: make_dir(&visible_root, "backups")?,
     })
 }
 
@@ -189,6 +200,162 @@ fn read_snote_image_data_url(path: String, entry_name: String) -> Result<String,
     let (mime, bytes) = snote::read_image_entry_from_file(Path::new(&path), &entry_name)?;
     let encoded = base64_util::encode_base64(&bytes);
     Ok(format!("data:{mime};base64,{encoded}"))
+}
+
+
+#[derive(Serialize)]
+struct LibrarySnoteItem {
+    file_path: String,
+    file_name: String,
+    display_title: String,
+    mode: String,
+    subject: String,
+    class_date: String,
+    size_bytes: u64,
+}
+
+#[tauri::command]
+fn save_imported_snote_bytes(
+    app: AppHandle,
+    file_name: String,
+    base64_data: String,
+) -> Result<SnotePackagePreview, String> {
+    let dirs = ensure_workspace_dirs(&app)?;
+    let bytes = base64_util::decode_base64(&base64_data)?;
+    if bytes.is_empty() {
+        return Err("Imported .snote file is empty.".to_string());
+    }
+
+    let cleaned: String = file_name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let safe_name = if cleaned.trim_matches('_').is_empty() {
+        format!("imported_{}.snote", capture::now_unix_ms())
+    } else if cleaned.to_ascii_lowercase().ends_with(".snote") {
+        cleaned
+    } else {
+        format!("{cleaned}.snote")
+    };
+
+    let dest = Path::new(&dirs.library).join(&safe_name);
+    std::fs::write(&dest, &bytes)
+        .map_err(|e| format!("Failed saving imported .snote to library: {e}"))?;
+
+    let preview = snote::inspect_snote_file(&dest)?;
+    let _ = search::index_single_snote_file(&dest, Path::new(&dirs.search));
+    Ok(preview)
+}
+
+#[tauri::command]
+fn list_library_snotes(app: AppHandle) -> Result<Vec<LibrarySnoteItem>, String> {
+    let dirs = ensure_workspace_dirs(&app)?;
+    let lib_dir = Path::new(&dirs.library);
+    if !lib_dir.is_dir() {
+        return Ok(Vec::new());
+    }
+    let mut files: Vec<PathBuf> = std::fs::read_dir(lib_dir)
+        .map_err(|e| e.to_string())?
+        .filter_map(|e| e.ok().map(|x| x.path()))
+        .filter(|p| {
+            p.is_file()
+                && p.extension()
+                    .and_then(|e| e.to_str())
+                    .map(|ext| ext.eq_ignore_ascii_case("snote"))
+                    .unwrap_or(false)
+        })
+        .collect();
+    files.sort();
+
+    let mut out = Vec::new();
+    for path in files {
+        if let Ok(preview) = snote::inspect_snote_file(&path) {
+            out.push(LibrarySnoteItem {
+                file_path: preview.file_path,
+                file_name: preview.file_name,
+                display_title: preview.manifest.title.display_title,
+                mode: format!("{:?}", preview.manifest.mode).to_ascii_lowercase(),
+                subject: preview.manifest.title.subject,
+                class_date: preview.manifest.title.class_date,
+                size_bytes: preview.archive_size_bytes,
+            });
+        }
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+async fn open_floating_hud(app: AppHandle) -> Result<bool, String> {
+    #[cfg(desktop)]
+    {
+        if let Some(existing) = app.get_webview_window("floating_hud") {
+            let _ = existing.show();
+            let _ = existing.set_focus();
+            return Ok(true);
+        }
+        tauri::WebviewWindowBuilder::new(
+            &app,
+            "floating_hud",
+            tauri::WebviewUrl::App("hud.html".into()),
+        )
+        .title("AutoNotes Live HUD")
+        .inner_size(360.0, 118.0)
+        .resizable(false)
+        .decorations(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .build()
+        .map_err(|e| format!("Failed opening floating HUD: {e}"))?;
+        Ok(true)
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = app;
+        Ok(false)
+    }
+}
+
+#[tauri::command]
+async fn close_floating_hud(app: AppHandle) -> Result<(), String> {
+    #[cfg(desktop)]
+    {
+        if let Some(win) = app.get_webview_window("floating_hud") {
+            let _ = win.close();
+        }
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = app;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn request_android_overlay_permission(app: AppHandle) -> Result<bool, String> {
+    #[cfg(target_os = "android")]
+    {
+        let cache_dir = app
+            .path()
+            .app_cache_dir()
+            .map_err(|e| format!("Failed resolving app cache dir: {e}"))?;
+        std::fs::create_dir_all(&cache_dir).map_err(|e| e.to_string())?;
+        let req_file = cache_dir.join("overlay_request.txt");
+        let ts = capture::now_unix_ms();
+        std::fs::write(&req_file, format!("{ts}\n"))
+            .map_err(|e| format!("Failed signaling Android overlay request: {e}"))?;
+        return Ok(true);
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Ok(false)
+    }
 }
 
 // --- Phase 2 Capture Commands ---
@@ -457,6 +624,143 @@ fn build_global_knowledge_graph(app: AppHandle) -> Result<KnowledgeGraph, String
     )
 }
 
+
+// --- v1.2.0 Session Picker, Rolling Cleanup, Backup/Restore & Cloud Sync Helpers ---
+
+#[tauri::command]
+fn list_capture_sessions(app: AppHandle) -> Result<Vec<CaptureSessionSummary>, String> {
+    let dirs = ensure_workspace_dirs(&app)?;
+    Ok(capture::list_capture_sessions(Path::new(&dirs.recordings_tmp)))
+}
+
+#[tauri::command]
+fn resolve_session_from_json(json_path: String) -> Result<CaptureSessionSummary, String> {
+    let p = Path::new(&json_path);
+    let session_dir = if p.is_dir() {
+        p
+    } else {
+        p.parent()
+            .ok_or_else(|| "Selected file has no parent session directory.".to_string())?
+    };
+    capture::summarize_session_dir(session_dir)
+}
+
+#[tauri::command]
+fn delete_audio_chunks(app: AppHandle, wav_paths: Vec<String>) -> Result<usize, String> {
+    let dirs = ensure_workspace_dirs(&app)?;
+    let rec_root = Path::new(&dirs.recordings_tmp);
+    let mut deleted = 0usize;
+    for raw in wav_paths {
+        let p = Path::new(&raw);
+        if p.starts_with(rec_root)
+            && p.is_file()
+            && p.extension()
+                .and_then(|e| e.to_str())
+                .map(|ext| ext.eq_ignore_ascii_case("wav"))
+                .unwrap_or(false)
+            && std::fs::remove_file(p).is_ok()
+        {
+            deleted += 1;
+        }
+    }
+    Ok(deleted)
+}
+
+#[tauri::command]
+fn cleanup_session_temp(
+    app: AppHandle,
+    session_dir: String,
+    delete_frames: bool,
+    delete_audio: bool,
+) -> Result<usize, String> {
+    let dirs = ensure_workspace_dirs(&app)?;
+    let rec_root = Path::new(&dirs.recordings_tmp);
+    let sdir = Path::new(&session_dir);
+    if !sdir.starts_with(rec_root) || !sdir.is_dir() {
+        return Err("Refused to clean path outside recordings_tmp.".to_string());
+    }
+    let mut removed = 0usize;
+    let wipe_dir_files = |sub: &str, count: &mut usize| {
+        let target = sdir.join(sub);
+        if let Ok(rd) = std::fs::read_dir(target) {
+            for ent in rd.flatten() {
+                if ent.path().is_file() && std::fs::remove_file(ent.path()).is_ok() {
+                    *count += 1;
+                }
+            }
+        }
+    };
+    if delete_frames {
+        wipe_dir_files("frames", &mut removed);
+    }
+    if delete_audio {
+        wipe_dir_files("audio", &mut removed);
+    }
+    Ok(removed)
+}
+
+#[tauri::command]
+fn export_full_backup_zip(
+    app: AppHandle,
+    settings_snapshot_json: Option<String>,
+) -> Result<BackupExportResult, String> {
+    let dirs = ensure_workspace_dirs(&app)?;
+    let ts = format!("{}", capture::now_unix_ms() / 1000);
+    let folders: [(&str, &Path); 5] = [
+        ("library", Path::new(&dirs.library)),
+        ("vault", Path::new(&dirs.vault)),
+        ("subtitles", Path::new(&dirs.subtitles)),
+        ("dictionary", Path::new(&dirs.dictionary)),
+        ("graph", Path::new(&dirs.graph)),
+    ];
+    backup::export_full_backup_zip(
+        &folders,
+        Path::new(&dirs.backups),
+        &ts,
+        settings_snapshot_json.as_deref(),
+    )
+}
+
+#[tauri::command]
+fn restore_full_backup_base64(
+    app: AppHandle,
+    base64_data: String,
+) -> Result<BackupRestoreResult, String> {
+    let dirs = ensure_workspace_dirs(&app)?;
+    let bytes = base64_util::decode_base64(&base64_data)?;
+    let folders: [(&str, &Path); 5] = [
+        ("library", Path::new(&dirs.library)),
+        ("vault", Path::new(&dirs.vault)),
+        ("subtitles", Path::new(&dirs.subtitles)),
+        ("dictionary", Path::new(&dirs.dictionary)),
+        ("graph", Path::new(&dirs.graph)),
+    ];
+    let res = backup::restore_full_backup_bytes(&bytes, &folders)?;
+    let _ = search::rebuild_vault_index(Path::new(&dirs.library), Path::new(&dirs.search));
+    Ok(res)
+}
+
+#[tauri::command]
+fn export_single_file_to_exports(
+    app: AppHandle,
+    source_path: String,
+    preferred_name: Option<String>,
+) -> Result<String, String> {
+    let dirs = ensure_workspace_dirs(&app)?;
+    backup::export_single_file(
+        Path::new(&source_path),
+        Path::new(&dirs.exports),
+        preferred_name.as_deref(),
+    )
+}
+
+#[tauri::command]
+fn read_file_base64(file_path: String) -> Result<String, String> {
+    let bytes = std::fs::read(Path::new(&file_path))
+        .map_err(|e| format!("Failed reading '{}': {e}", file_path))?;
+    Ok(base64_util::encode_base64(&bytes))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let initial_queue = PendingOpenQueue::default();
@@ -508,7 +812,20 @@ pub fn run() {
             list_obsidian_vault_notes,
             read_obsidian_vault_note,
             save_obsidian_vault_note,
-            build_global_knowledge_graph
+            build_global_knowledge_graph,
+            save_imported_snote_bytes,
+            list_library_snotes,
+            open_floating_hud,
+            close_floating_hud,
+            request_android_overlay_permission,
+            list_capture_sessions,
+            resolve_session_from_json,
+            delete_audio_chunks,
+            cleanup_session_temp,
+            export_full_backup_zip,
+            restore_full_backup_base64,
+            export_single_file_to_exports,
+            read_file_base64
         ])
         .build(tauri::generate_context!())
         .expect("error while building AutoNotes Tauri application");

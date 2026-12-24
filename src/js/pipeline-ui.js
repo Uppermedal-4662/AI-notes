@@ -4,6 +4,7 @@
 
 import {
   buildSnotePackage,
+  cleanupSessionTemp,
   loadStudyDictionary,
   openSnoteByPath,
   readSessionForPipeline,
@@ -13,6 +14,7 @@ import {
   buildDeterministicOfflineNotes,
   buildLineSearchIndex,
   generateNotesViaOpenRouter,
+  hasConfiguredRouteForBuild,
   loadOpenRouterConfig,
   saveOpenRouterConfig,
 } from "./openrouter-client.js";
@@ -113,12 +115,14 @@ async function runBuild(showBanner, { isCheckpoint = false } = {}) {
   const builtResults = [];
   for (const mode of modesToBuild) {
     let generated;
-    if (useAi && orCfg.api_key) {
+    if (useAi && hasConfiguredRouteForBuild(mode, meta.subject, meta.batch_name)) {
       generated = await generateNotesViaOpenRouter({
         mode,
         sessionInput,
         cachedDictionary: cachedDict,
         config: orCfg,
+        subjectTrack: meta.subject,
+        batchName: meta.batch_name,
       });
     } else {
       generated = buildDeterministicOfflineNotes(mode, sessionInput, cachedDict);
@@ -168,26 +172,38 @@ async function runBuild(showBanner, { isCheckpoint = false } = {}) {
     )
     .join("");
 
+  let prunedMsg = "";
+  if (!isCheckpoint && sessionDir && localStorage.getItem("autonotes.auto_clean_post_build.v1") === "true") {
+    try {
+      const removed = await cleanupSessionTemp(sessionDir, true, false);
+      if (removed > 0) prunedMsg = ` Cleaned ${removed} temp frame(s).`;
+    } catch {
+      // non-fatal
+    }
+  }
   const label = isCheckpoint ? `Checkpoint #${checkpointCount}` : "Build complete";
-  showBanner(`${label}: generated ${builtResults.length} .snote package(s) with fallback.pdf.`, "ok");
+  showBanner(`${label}: generated ${builtResults.length} .snote package(s) with fallback.pdf.${prunedMsg}`, "ok");
 }
 
 export async function initPipelineUi(showBanner, loadSettings) {
-  const form = $("openrouter-form");
-  if (!form) return;
+  if (!$("pipe-build-btn")) return;
 
   const orCfg = loadOpenRouterConfig();
   const appSettings = loadSettings();
-  $("or-api-key").value = orCfg.api_key || "";
-  $("or-model").value = orCfg.model || "openrouter/free";
-  $("or-base-url").value = orCfg.base_url || appSettings.openrouter_url || "https://openrouter.ai/api/v1";
-  $("or-checkpoint-min").value = orCfg.checkpoint_minutes || appSettings.checkpoint_minutes || 12;
-  $("or-send-images").checked = Boolean(orCfg.send_board_images);
+  if ($("or-checkpoint-min")) $("or-checkpoint-min").value = orCfg.checkpoint_minutes || appSettings.checkpoint_minutes || 12;
+  if ($("or-send-images")) $("or-send-images").checked = Boolean(orCfg.send_board_images);
   $("pipe-learning-policy").value = appSettings.learning_policy || "offline_app_only";
 
   await renderDictionaryTable();
 
-  form.addEventListener("submit", (e) => {
+  $("or-send-images")?.addEventListener("change", () => {
+    saveOpenRouterConfig({
+      ...loadOpenRouterConfig(),
+      send_board_images: $("or-send-images").checked,
+      checkpoint_minutes: Math.min(30, Math.max(5, Number($("or-checkpoint-min")?.value) || 12)),
+    });
+  });
+  $("openrouter-form")?.addEventListener("submit", (e) => {
     e.preventDefault();
     saveOpenRouterConfig({
       api_key: $("or-api-key").value.trim(),

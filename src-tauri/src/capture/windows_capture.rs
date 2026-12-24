@@ -116,11 +116,16 @@ pub fn start_capture(
 
                 if !v_flags.pause_video.load(Ordering::SeqCst) {
                     let elapsed_ms = started.elapsed().as_millis() as u64;
-                    if let Ok(img) = capture_target_frame(&v_target) {
+                    match capture_target_frame(&v_target) {
+                    Err(err_msg) => {
+                        v_flags.set_error(&format!("Screen capture error: {err_msg}"));
+                    }
+                    Ok(img) => {
                         let idx = v_counters.frames_saved.fetch_add(1, Ordering::SeqCst) + 1;
-                        let fname = format!("f_{idx:06}_t{elapsed_ms:09}.png");
+                        let fname = format!("f_{idx:06}_t{elapsed_ms:09}.jpg");
                         let out = frames_dir.join(&fname);
-                        if img.save(&out).is_ok() {
+                        if save_compressed_jpeg(&img, &out, 1280, 82).is_ok() {
+                            v_flags.clear_error();
                             let _ = append_event(
                                 &v_events,
                                 "frame_saved",
@@ -131,6 +136,7 @@ pub fn start_capture(
                                 }),
                             );
                         }
+                    }
                     }
                 }
 
@@ -207,6 +213,7 @@ fn run_wasapi_loopback_loop(
 ) {
     let host = cpal::default_host();
     let Some(device) = host.default_output_device() else {
+        flags.set_error("No default audio output device found for WASAPI loopback.");
         let _ = append_event(
             &events_path,
             "audio_error",
@@ -228,6 +235,16 @@ fn run_wasapi_loopback_loop(
     let sample_rate = default_cfg.sample_rate();
     let sample_format = default_cfg.sample_format();
     let stream_config: cpal::StreamConfig = default_cfg.into();
+    let _ = append_event(
+        &events_path,
+        "audio_format_info",
+        serde_json::json!({
+            "source_rate": sample_rate,
+            "source_channels": channels,
+            "target_rate": TARGET_SAMPLE_RATE,
+            "target_channels": 1
+        }),
+    );
 
     let pcm_buffer: Arc<Mutex<Vec<i16>>> =
         Arc::new(Mutex::new(Vec::with_capacity(chunk_samples_target)));
@@ -245,7 +262,7 @@ fn run_wasapi_loopback_loop(
 
     let stream_res = match sample_format {
         SampleFormat::F32 => device.build_input_stream(
-            &stream_config,
+            stream_config,
             move |data: &[f32], _| {
                 if cb_flags.pause_audio.load(Ordering::Relaxed)
                     || cb_flags.stop.load(Ordering::Relaxed)
@@ -261,7 +278,7 @@ fn run_wasapi_loopback_loop(
             None,
         ),
         SampleFormat::I16 => device.build_input_stream(
-            &stream_config,
+            stream_config,
             move |data: &[i16], _| {
                 if cb_flags.pause_audio.load(Ordering::Relaxed)
                     || cb_flags.stop.load(Ordering::Relaxed)
@@ -291,6 +308,7 @@ fn run_wasapi_loopback_loop(
     };
 
     let Ok(stream) = stream_res else {
+        flags.set_error("Failed opening WASAPI loopback input stream.");
         let _ = append_event(
             &events_path,
             "audio_error",
@@ -344,7 +362,7 @@ fn run_wasapi_loopback_loop(
                 started.elapsed().as_millis() as u64,
             );
         }
-    }
+    };
 }
 
 fn flush_wav_chunk(
@@ -370,4 +388,36 @@ fn flush_wav_chunk(
             }),
         );
     }
+}
+
+
+/// Converts an `xcap` RGBA capture frame into a resized (<= max_width) RGB JPEG
+/// so 100-minute lectures stay compact instead of generating multi-GB raw PNGs.
+fn save_compressed_jpeg(
+    rgba: &xcap::image::RgbaImage,
+    out_path: &std::path::Path,
+    max_width: u32,
+    quality: u8,
+) -> Result<(), String> {
+    let w = rgba.width();
+    let h = rgba.height();
+    let raw = rgba.as_raw().clone();
+    let buf = image::RgbaImage::from_raw(w, h, raw)
+        .ok_or_else(|| "Failed converting captured RGBA buffer.".to_string())?;
+    let dyn_img = image::DynamicImage::ImageRgba8(buf);
+    let resized = if w > max_width && max_width > 0 {
+        let new_h = ((h as f64) * (max_width as f64 / w as f64))
+            .round()
+            .max(1.0) as u32;
+        dyn_img.resize(max_width, new_h, image::imageops::FilterType::Triangle)
+    } else {
+        dyn_img
+    };
+    let rgb = resized.to_rgb8();
+    let mut file = std::fs::File::create(out_path)
+        .map_err(|e| format!("Failed creating JPEG '{}': {e}", out_path.display()))?;
+    let mut enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut file, quality);
+    enc.encode_image(&rgb)
+        .map_err(|e| format!("JPEG encode failed: {e}"))?;
+    Ok(())
 }

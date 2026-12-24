@@ -244,6 +244,31 @@ export async function initGraphViewUi(showBanner) {
   });
 
   $("graph-refresh-btn")?.addEventListener("click", () => loadGraph(showBanner));
+
+  $("graph-export-png-btn")?.addEventListener("click", () => {
+    const url = canvas.toDataURL("image/png");
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `autonotes-knowledge-graph-${graphMode}.png`;
+    a.click();
+    showBanner("Exported Knowledge Graph snapshot as PNG.", "ok");
+  });
+
+  $("graph-export-json-btn")?.addEventListener("click", () => {
+    const payload = {
+      scope: graphMode,
+      nodes: simNodes.map(({ id, label, kind, group, weight }) => ({ id, label, kind, group, weight })),
+      edges: simEdges.map((e) => ({ source: e.source.id, target: e.target.id, relation: e.relation })),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `autonotes-knowledge-graph-${graphMode}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showBanner("Exported Knowledge Graph JSON.", "ok");
+  });
   $("graph-filter-input")?.addEventListener("input", (e) => {
     filterText = e.target.value.trim();
   });

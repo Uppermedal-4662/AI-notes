@@ -209,12 +209,14 @@ export async function initDetectorUi(showBanner) {
       revisit_hash_threshold: Math.max(1, Number($("det-revisit-hash").value) || 8),
       background_diff_threshold: 0.22,
       max_output_width: 1280,
+      prune_redundant_frames: localStorage.getItem("autonotes.prune_frames.v1") !== "false",
+      safety_frames_radius: 5,
     };
     try {
       const timeline = await analyzeCaptureSession(dir, config);
       renderTimeline(timeline);
       showBanner(
-        `Detected ${timeline.pages.length} unique page(s), ${timeline.debounced_accidental_flips} accidental flip(s) ignored, ${timeline.revisit_merges} revisit(s) merged.`,
+        `Detected ${timeline.pages.length} unique page(s), ${timeline.debounced_accidental_flips} accidental flip(s) ignored, ${timeline.revisit_merges} revisit(s) merged, ${timeline.frames_pruned || 0} redundant raw frame(s) pruned (kept +/-5 safety frames).`,
         "ok"
       );
     } catch (err) {

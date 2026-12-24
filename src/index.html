@@ -11,10 +11,10 @@
   <link rel="stylesheet" href="styles/viewer.css" />
   <link rel="stylesheet" href="styles/theme-studio.css" />
   <link rel="stylesheet" href="styles/search.css" />
+  <link rel="stylesheet" href="styles/obsidian-graph.css" />
 </head>
 <body>
   <div class="app-shell">
-    <!-- Persistent Desktop Sidebar / Mobile Bottom Nav -->
     <aside class="sidebar" aria-label="Primary navigation">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">AN</div>
@@ -26,43 +26,48 @@
 
       <nav class="nav-list">
         <button class="nav-btn is-active" data-view="library" type="button">
-          <span class="nav-icon" aria-hidden="true">&#128218;</span>
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg></span>
           <span class="nav-label">Library</span>
         </button>
         <button class="nav-btn" data-view="capture" type="button">
-          <span class="nav-icon" aria-hidden="true">&#9210;</span>
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg></span>
           <span class="nav-label">Capture</span>
         </button>
         <button class="nav-btn" data-view="detector" type="button">
-          <span class="nav-icon" aria-hidden="true">&#128444;</span>
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg></span>
           <span class="nav-label">Pages</span>
         </button>
         <button class="nav-btn" data-view="subtitles" type="button">
-          <span class="nav-icon" aria-hidden="true">&#128172;</span>
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
           <span class="nav-label">Subtitles</span>
         </button>
         <button class="nav-btn" data-view="builder" type="button">
-          <span class="nav-icon" aria-hidden="true">&#9889;</span>
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
           <span class="nav-label">Builder</span>
         </button>
         <button class="nav-btn" data-view="reader" type="button">
-          <span class="nav-icon" aria-hidden="true">&#128214;</span>
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></span>
           <span class="nav-label">Reader</span>
         </button>
         <button class="nav-btn" data-view="search" type="button">
-          <span class="nav-icon" aria-hidden="true">&#128270;</span>
-          <span class="nav-label">Search / RAG</span>
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
+          <span class="nav-label">Search</span>
         </button>
-        <button class="nav-btn" data-view="inspector" type="button">
-          <span class="nav-icon" aria-hidden="true">&#128269;</span>
+        <button class="nav-btn" data-view="obsidian" type="button">
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
+          <span class="nav-label">Obsidian</span>
+        </button>
+        <button class="nav-btn" data-view="graph" type="button">
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg></span>
+          <span class="nav-label">Graph</span>
+        </button>
+        <hr class="nav-divider" />
+        <button class="nav-btn dev-only" data-view="inspector" type="button">
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg></span>
           <span class="nav-label">Inspector</span>
         </button>
-        <button class="nav-btn" data-view="phases" type="button">
-          <span class="nav-icon" aria-hidden="true">&#128736;</span>
-          <span class="nav-label">Build Status</span>
-        </button>
         <button class="nav-btn" data-view="settings" type="button">
-          <span class="nav-icon" aria-hidden="true">&#9881;</span>
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
           <span class="nav-label">Settings</span>
         </button>
       </nav>
@@ -72,7 +77,6 @@
       </div>
     </aside>
 
-    <!-- Main Content Viewport -->
     <main class="main-area">
       <header class="topbar">
         <div>
@@ -85,22 +89,43 @@
         </div>
       </header>
 
-      <!-- Global inline status/error banner -->
       <div id="status-banner" class="banner" role="status" hidden></div>
 
-      <!-- VIEW 1: LIBRARY -->
+      <!-- VIEW: LIBRARY -->
       <section id="view-library" class="view is-active">
         <div id="drop-zone" class="drop-zone" tabindex="0">
-          <div class="drop-icon" aria-hidden="true">&#128230;</div>
+          <div class="drop-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></div>
           <h2>Drop a <code>.snote</code> package here</h2>
           <p class="muted">
-            Works for both <strong>Smart Notes</strong> (long theory) and <strong>Personal Notes</strong> (interleaved board pages).
-            In standalone Chrome, you can test any <code>.snote</code> ZIP directly without installing Rust.
+            Supports <strong>Smart Notes</strong> (full theory) and <strong>Personal Notes</strong> (interleaved board slides).
           </p>
-          <button id="drop-open-btn" class="secondary-btn" type="button">Choose .snote from device</button>
+          <div class="form-actions" style="justify-content:center;">
+            <button id="drop-open-btn" class="primary-btn" type="button">Choose .snote from device</button>
+            <button id="load-demo-btn" class="secondary-btn" type="button">Try Built-in Demo Note</button>
+          </div>
         </div>
 
-        <div class="grid-two">
+        <article class="card">
+          <div class="card-header">
+            <h3>Your Library</h3>
+            <button id="refresh-library-btn" class="ghost-btn small" type="button">Refresh</button>
+          </div>
+          <div id="library-list" class="recent-list">
+            <p class="muted small">Tap any imported or built note here to open it directly in the Reader.</p>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h3>Recently Opened</h3>
+            <button id="clear-recent-btn" class="ghost-btn small" type="button">Clear List</button>
+          </div>
+          <div id="recent-list" class="recent-list">
+            <p class="muted small">No .snote files opened yet. Tap <strong>Try Built-in Demo Note</strong> above or open your own.</p>
+          </div>
+        </article>
+
+        <div class="grid-two dev-only">
           <article class="card">
             <h3>Runtime Environment</h3>
             <dl id="env-summary" class="kv-list"></dl>
@@ -108,24 +133,13 @@
 
           <article class="card">
             <h3>Local Workspace Folders</h3>
-            <p class="muted small">Created automatically in Tauri mode; kept strictly local and never uploaded.</p>
+            <p class="muted small">Created automatically in native mode; kept strictly local.</p>
             <dl id="workspace-summary" class="kv-list"></dl>
           </article>
         </div>
-
-        <article class="card">
-          <div class="card-header">
-            <h3>Recently Opened (This Device)</h3>
-            <button id="clear-recent-btn" class="ghost-btn small" type="button">Clear List</button>
-          </div>
-          <div id="recent-list" class="recent-list">
-            <p class="muted">No .snote files opened yet. Generate a test package with <code>python3 tools/make_sample_snote.py</code> or open your own.</p>
-          </div>
-        </article>
       </section>
 
-
-      <!-- VIEW: PHASE 2 OS-LEVEL CAPTURE -->
+      <!-- VIEW: OS-LEVEL CAPTURE -->
       <section id="view-capture" class="view">
         <article class="card hero-card">
           <div class="card-header">
@@ -134,6 +148,7 @@
               <h3 style="margin-top:0.35rem;">Live Lecture Capture Controls</h3>
             </div>
             <div class="capture-controls">
+              <button id="cap-floating-btn" class="secondary-btn" type="button">Floating Controls</button>
               <button id="cap-pause-video-btn" class="secondary-btn" type="button" disabled>Pause Video</button>
               <button id="cap-pause-audio-btn" class="secondary-btn" type="button" disabled>Pause Audio</button>
               <button id="cap-pause-both-btn" class="secondary-btn" type="button" disabled>Pause Both</button>
@@ -148,12 +163,12 @@
             <div class="stat-box"><div class="stat-val" id="cap-audio">0</div><div class="stat-lbl">16 kHz WAV Chunks</div></div>
             <div class="stat-box"><div class="stat-val" id="cap-marks">0</div><div class="stat-lbl">Manual Page Marks</div></div>
           </div>
-          <p class="muted small">Backend: <code id="cap-backend">—</code> · Session: <code id="cap-session-dir">—</code></p>
+          <p class="muted small dev-only">Backend: <code id="cap-backend">—</code> · Session: <code id="cap-session-dir">—</code></p>
         </article>
 
         <form id="capture-form" class="card form-grid">
           <h3>New Lecture Session Metadata</h3>
-          <p class="muted small">Works with any unencrypted live or recorded browser class. Pause Video when switching windows; Pause Audio during incoming calls.</p>
+          <p class="muted small">Pause Video when switching windows; Pause Audio during calls. Floating controls stay accessible over lectures.</p>
 
           <label class="field" style="grid-column: 1 / -1;">
             <span>Capture Target (Monitor / Browser Window / Android Screen)</span>
@@ -203,21 +218,25 @@
             <input type="number" id="cap-chunk-sec" min="5" max="60" value="15" />
           </label>
 
+          <label class="small" style="grid-column: 1 / -1; display:flex; align-items:center; gap:0.5rem;">
+            <input type="checkbox" id="cap-auto-subtitles" checked />
+            Auto-start subtitles &amp; diarization when recording stops (deletes raw WAV chunks every 5 completed chunks)
+          </label>
+
           <div class="form-actions">
             <button id="cap-start-btn" class="primary-btn" type="submit">Start OS Capture</button>
           </div>
         </form>
       </section>
 
-
-      <!-- VIEW: PHASE 3 PAGE-CHANGE DETECTOR & ROI EDITOR -->
+      <!-- VIEW: PAGE-CHANGE DETECTOR & ROI EDITOR -->
       <section id="view-detector" class="view">
         <article class="card">
           <div class="card-header">
             <h3>Page-Number ROI Crop Box</h3>
             <button id="det-load-frame-btn" class="secondary-btn" type="button">Load Frame #1 from Session</button>
           </div>
-          <p class="muted small">Drag over the bottom/corner where your teacher's slide number appears. Local 5x7 digit matching runs privately on CPU with zero heavy OCR bloat.</p>
+          <p class="muted small">Drag over the slide number corner. Works on light whiteboards, dark blackboards, and webinars while ignoring localized teacher movement &amp; handwriting.</p>
           <div class="roi-stage">
             <canvas id="roi-canvas" width="640" height="360"></canvas>
           </div>
@@ -227,12 +246,22 @@
         </article>
 
         <form id="detector-form" class="card form-grid">
-          <h3>Run Local Page Detection &amp; WebP Compression</h3>
-          <p class="muted small">Filters accidental flips via debounce, merges <code>5 &rarr; 6 &rarr; 5</code> and visual dHash swap-backs, and saves final clean <code>pages/pXX.webp</code> slides.</p>
+          <h3>Run Smart Page Detection &amp; WebP Compression</h3>
+          <p class="muted small">Filters accidental flips via debounce, rejects localized teacher/hand motion, merges swap-backs, and saves compressed <code>pages/pXX.webp</code> slides.</p>
 
-          <label class="field" style="grid-column: 1 / -1;">
-            <span>Capture Session Folder Path</span>
-            <input type="text" id="det-session-dir" placeholder="Paste recordings_tmp/sess_... path (leave blank for browser dry-run)" />
+          <div class="field" style="grid-column: 1 / -1;">
+            <span>Select Capture Session (Serial ID, Teacher, Class, Subject)</span>
+            <div class="target-row" style="margin-bottom:0.4rem;">
+              <input type="search" id="det-session-search" placeholder="Search A1, teacher name, class, subject..." style="flex:1;" />
+              <button id="det-refresh-sessions-btn" class="ghost-btn small" type="button">Refresh</button>
+              <button id="det-browse-json-btn" class="secondary-btn small" type="button">Browse session.json</button>
+            </div>
+            <select id="det-session-select"></select>
+          </div>
+
+          <label class="field dev-only" style="grid-column: 1 / -1;">
+            <span>Raw Capture Session Folder Path (Developer Mode)</span>
+            <input type="text" id="det-session-dir" placeholder="Paste recordings_tmp/sess_... path (blank for dry-run)" />
           </label>
 
           <label class="field">
@@ -268,15 +297,14 @@
             <div class="stat-box"><div class="stat-val" id="det-stat-debounced">0</div><div class="stat-lbl">Accidental Flips Ignored</div></div>
             <div class="stat-box"><div class="stat-val" id="det-stat-merges">0</div><div class="stat-lbl">Revisit Merges</div></div>
           </div>
-          <h4 style="margin:1rem 0 0.25rem;">Timestamp Spans (for Phase 4 Subtitles)</h4>
+          <h4 style="margin:1rem 0 0.25rem;">Timestamp Spans (for Subtitles)</h4>
           <div id="det-spans-list" class="timeline-list"></div>
           <h4 style="margin:1rem 0 0.25rem;">Compressed Final Board Pages (WebP)</h4>
           <div id="det-pages-list" class="timeline-list"></div>
         </article>
       </section>
 
-
-      <!-- VIEW: PHASE 4 HINGLISH STT, DIARIZATION & SUBTITLE PLAYER -->
+      <!-- VIEW: HINGLISH STT, DIARIZATION & SUBTITLE PLAYER -->
       <section id="view-subtitles" class="view">
         <article class="card">
           <div class="card-header">
@@ -310,6 +338,7 @@
             <button id="sub-load-saved-btn" class="secondary-btn" type="button">Load Saved</button>
             <input id="sub-file-input" type="file" accept=".srt,.vtt" hidden />
             <button id="sub-pick-file-btn" class="ghost-btn" type="button">Open .srt / .vtt File</button>
+            <button id="sub-download-srt-btn" class="secondary-btn" type="button">Download .srt</button>
           </div>
 
           <div id="sub-cue-list" class="sub-cue-list"></div>
@@ -317,7 +346,7 @@
 
         <div class="grid-two">
           <form id="stt-form" class="card form-grid">
-            <h3>Hinglish STT Provider (BYO-Key, Stored Locally)</h3>
+            <h3>Hinglish STT Provider (BYO-Key)</h3>
             <label class="field">
               <span>Provider</span>
               <select id="stt-provider">
@@ -327,7 +356,7 @@
               </select>
             </label>
             <label class="field">
-              <span>API Key (never committed)</span>
+              <span>API Key (stored locally)</span>
               <input type="password" id="stt-api-key" placeholder="Paste your API key" />
             </label>
             <label class="field">
@@ -344,7 +373,7 @@
               <input type="text" id="stt-groq-model" value="whisper-large-v3-turbo" />
             </label>
             <label class="field" style="grid-column: 1 / -1;">
-              <span>Custom Endpoint URL (if using local whisper.cpp)</span>
+              <span>Custom Endpoint URL</span>
               <input type="url" id="stt-custom-url" placeholder="http://127.0.0.1:8081/v1/audio/transcriptions" />
             </label>
             <div class="form-actions">
@@ -354,9 +383,18 @@
 
           <article class="card form-grid">
             <h3>Transcribe &amp; Diarize Capture Session</h3>
-            <p class="muted small">Runs local CPU speaker diarization + <code>[Overlap]</code> detection, aligns cues to Phase 3 <code>page_timeline.json</code>, and exports standalone <code>.srt</code> + <code>.vtt</code>.</p>
-            <label class="field" style="grid-column: 1 / -1;">
-              <span>Capture Session Folder Path</span>
+            <p class="muted small">Runs local CPU diarization + <code>[Overlap]</code> detection, aligns cues to <code>page_timeline.json</code>, and exports <code>.srt</code> + <code>.vtt</code>.</p>
+            <div class="field" style="grid-column: 1 / -1;">
+              <span>Select Capture Session (Serial ID / Search)</span>
+              <div class="target-row" style="margin-bottom:0.4rem;">
+                <input type="search" id="sub-session-search" placeholder="Search A1, teacher, subject..." style="flex:1;" />
+                <button id="sub-refresh-sessions-btn" class="ghost-btn small" type="button">Refresh</button>
+                <button id="sub-browse-json-btn" class="secondary-btn small" type="button">Browse session.json</button>
+              </div>
+              <select id="sub-session-select"></select>
+            </div>
+            <label class="field dev-only" style="grid-column: 1 / -1;">
+              <span>Raw Capture Session Folder Path (Developer Mode)</span>
               <input type="text" id="sub-session-dir" placeholder="recordings_tmp/sess_... (blank for dry-run demo)" />
             </label>
             <label class="field">
@@ -374,87 +412,146 @@
         </div>
       </section>
 
-
-      <!-- VIEW: PHASE 5 AI NOTE BUILDER, 10-15 MIN CHECKPOINTS & STUDY DICTIONARY -->
+      <!-- VIEW: AI NOTE BUILDER & MULTI-PROVIDER AI ROUTER -->
       <section id="view-builder" class="view">
-        <div class="grid-two">
-          <form id="openrouter-form" class="card form-grid">
-            <h3>OpenRouter BYO-Key (Zero-Hallucination Grounded)</h3>
-            <p class="muted small">Uses <code>openrouter/free</code> by default (auto-routes to free vision &amp; structured-output models). Key stays strictly on this device.</p>
+        <article class="card" id="ai-router-card">
+          <div class="card-header">
+            <h3>Multi-Provider AI Model &amp; Key Router (Per-Task, Per-Subject &amp; Per-Batch)</h3>
+            <button id="air-save-all-btn" class="primary-btn small" type="button">Save All Keys &amp; Routes</button>
+          </div>
+          <p class="muted small">Save one or multiple named API Key / Endpoint profiles—reuse the same key or pick different keys, endpoints, and models for every task, subject, and batch.</p>
 
-            <label class="field" style="grid-column: 1 / -1;">
-              <span>OpenRouter API Key</span>
-              <input type="password" id="or-api-key" placeholder="sk-or-v1-... (optional for offline deterministic mode)" />
-            </label>
+          <h4 style="margin:0.8rem 0 0.45rem;">1. Saved API Key &amp; Endpoint Profiles (Stored Locally)</h4>
+          <div id="air-providers-list" class="air-providers-grid"></div>
 
+          <details class="details-box">
+            <summary>+ Add Another API Key / Custom Endpoint Profile</summary>
+            <form id="air-add-profile-form" class="form-grid" style="margin-top:0.75rem;">
+              <label class="field">
+                <span>Profile Name</span>
+                <input type="text" id="air-new-label" placeholder="e.g., Olympiad DeepSeek Key or Second OpenRouter Key" required />
+              </label>
+              <label class="field">
+                <span>Provider Preset</span>
+                <select id="air-new-provider"></select>
+              </label>
+              <label class="field">
+                <span>Endpoint / Base URL</span>
+                <input type="url" id="air-new-url" placeholder="https://openrouter.ai/api/v1" />
+              </label>
+              <label class="field">
+                <span>Default Model ID</span>
+                <input type="text" id="air-new-model" placeholder="e.g., deepseek-chat, gemini-2.5-pro, qwen-plus" />
+              </label>
+              <label class="field" style="grid-column:1/-1;">
+                <span>API Key (local only)</span>
+                <input type="password" id="air-new-key" placeholder="Paste API key (optional for local Ollama/vLLM)" />
+              </label>
+              <div class="form-actions">
+                <button class="secondary-btn" type="submit">Add Key Profile</button>
+              </div>
+            </form>
+          </details>
+
+          <h4 style="margin:1rem 0 0.45rem;">2. Per-Task Key &amp; Model Assignment</h4>
+          <div id="air-task-routes" class="timeline-list"></div>
+
+          <h4 style="margin:1rem 0 0.45rem;">3. Batch &amp; Subject Overrides (Different Key / Model per Batch, Subject, or Task)</h4>
+          <form id="air-subj-form" class="form-grid" style="margin-bottom:0.75rem;">
             <label class="field">
-              <span>Model Slug</span>
-              <input type="text" id="or-model" value="openrouter/free" />
+              <span>Batch Name (optional)</span>
+              <input type="text" id="air-rule-batch" placeholder="e.g., Pre-Aarambh 9th, VOS Camp" />
             </label>
-
             <label class="field">
-              <span>Checkpoint Interval (min)</span>
-              <input type="number" id="or-checkpoint-min" min="5" max="30" value="12" />
+              <span>Subject / Track (optional)</span>
+              <input type="text" id="air-rule-subj" list="air-subj-presets" placeholder="e.g., Olympiad Maths, Chemistry, Physics" />
+              <datalist id="air-subj-presets"></datalist>
             </label>
-
-            <label class="field" style="grid-column: 1 / -1;">
-              <span>API Base URL</span>
-              <input type="url" id="or-base-url" value="https://openrouter.ai/api/v1" />
+            <label class="field">
+              <span>Task Scope</span>
+              <select id="air-rule-task"></select>
             </label>
-
-            <label class="small" style="grid-column: 1 / -1; display:flex; align-items:center; gap:0.5rem;">
-              <input type="checkbox" id="or-send-images" checked />
-              Send compressed board WebP images alongside subtitles (multimodal vision)
+            <label class="field">
+              <span>API Key Profile (Same or Different Key)</span>
+              <select id="air-rule-prof"></select>
             </label>
-
+            <label class="field" style="grid-column:1/-1;">
+              <span>Model ID Override (optional — leave blank for profile default)</span>
+              <input type="text" id="air-rule-model" placeholder="e.g., gemini-2.5-pro, deepseek-reasoner, openrouter/free" />
+            </label>
             <div class="form-actions">
-              <button class="secondary-btn" type="submit">Save OpenRouter Config</button>
+              <button class="secondary-btn" type="submit">Add Batch / Subject Override</button>
             </div>
           </form>
+          <div id="air-subject-routes" class="timeline-list"></div>
 
-          <article class="card form-grid">
-            <h3>Build Smart &amp; Personal <code>.snote</code> Packages</h3>
-            <p class="muted small" id="pipe-cp-status">Outputs source-locked <code>.snote</code> ZIPs with <code>fallback.pdf</code> and <code>index.html</code> backup.</p>
+          <div class="sub-toolbar" style="margin-top:0.85rem;padding-top:0.7rem;border-top:1px solid var(--border);">
+            <span class="small muted">Route Tester:</span>
+            <input type="text" id="air-test-batch" placeholder="Batch (optional)" style="max-width:160px;padding:0.4rem 0.6rem;border:1px solid var(--border);background:var(--bg);color:var(--text);" />
+            <select id="air-test-subj"></select>
+            <select id="air-test-task"></select>
+            <code id="air-test-out" class="small"></code>
+          </div>
+        </article>
 
-            <label class="field" style="grid-column: 1 / -1;">
-              <span>Session Folder Path (leave blank for offline demo build)</span>
-              <input type="text" id="pipe-session-dir" placeholder="recordings_tmp/sess_..." />
-            </label>
+        <article class="card form-grid">
+          <h3>Build Smart &amp; Personal <code>.snote</code> Packages</h3>
+          <p class="muted small" id="pipe-cp-status">Outputs source-locked <code>.snote</code> ZIPs with <code>fallback.pdf</code> and <code>index.html</code> backup.</p>
 
-            <label class="field">
-              <span>Notes Mode</span>
-              <select id="pipe-mode">
-                <option value="both" selected>Both Smart &amp; Personal .snote</option>
-                <option value="smart">Smart Notes Only (Long Theory)</option>
-                <option value="personal">Personal Notes Only (Short + Interleaved Pages)</option>
-              </select>
-            </label>
-
-            <label class="field">
-              <span>Learning Policy</span>
-              <select id="pipe-learning-policy">
-                <option value="offline_app_only">Offline Immutable (app learns globally)</option>
-                <option value="cloud_sync_mutable">Cloud-Ready (mutable learning)</option>
-              </select>
-            </label>
-
-            <label class="field"><span>Fallback Batch</span><input type="text" id="pipe-batch" placeholder="Pre-Aarambh 9th" /></label>
-            <label class="field"><span>Class No.</span><input type="number" id="pipe-class-no" min="1" placeholder="4" /></label>
-            <label class="field"><span>Subject</span><input type="text" id="pipe-subject" placeholder="Physics" /></label>
-            <label class="field"><span>Topic</span><input type="text" id="pipe-topic" placeholder="Work-Energy Theorem" /></label>
-            <label class="field" style="grid-column: 1 / -1;"><span>Teacher</span><input type="text" id="pipe-teacher" placeholder="Instructor Name" /></label>
-
-            <label class="small" style="grid-column: 1 / -1; display:flex; align-items:center; gap:0.5rem;">
-              <input type="checkbox" id="pipe-use-ai" checked />
-              Use OpenRouter AI when key is present (uncheck for instant offline deterministic build)
-            </label>
-
-            <div class="form-actions">
-              <button id="pipe-build-btn" class="primary-btn" type="button">Build .snote Package(s) Now</button>
-              <button id="pipe-checkpoint-toggle" class="secondary-btn" type="button">Start Auto-Checkpoint (10–15 min)</button>
+          <div class="field" style="grid-column: 1 / -1;">
+            <span>Select Capture Session (Serial ID, Teacher, Class, Subject)</span>
+            <div class="target-row" style="margin-bottom:0.4rem;">
+              <input type="search" id="pipe-session-search" placeholder="Search A1, teacher name, class, subject..." style="flex:1;" />
+              <button id="pipe-refresh-sessions-btn" class="ghost-btn small" type="button">Refresh</button>
+              <button id="pipe-browse-json-btn" class="secondary-btn small" type="button">Browse session.json</button>
             </div>
-          </article>
-        </div>
+            <select id="pipe-session-select"></select>
+          </div>
+
+          <label class="field dev-only" style="grid-column: 1 / -1;">
+            <span>Raw Session Folder Path (Developer Mode)</span>
+            <input type="text" id="pipe-session-dir" placeholder="recordings_tmp/sess_..." />
+          </label>
+
+          <label class="field">
+            <span>Notes Mode</span>
+            <select id="pipe-mode">
+              <option value="both" selected>Both Smart &amp; Personal .snote</option>
+              <option value="smart">Smart Notes Only (Long Theory)</option>
+              <option value="personal">Personal Notes Only (Short + Interleaved Pages)</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span>Learning Policy</span>
+            <select id="pipe-learning-policy">
+              <option value="offline_app_only">Offline Immutable (app learns globally)</option>
+              <option value="cloud_sync_mutable">Cloud-Ready (mutable learning)</option>
+            </select>
+          </label>
+
+          <label class="field"><span>Batch</span><input type="text" id="pipe-batch" placeholder="Pre-Aarambh 9th" /></label>
+          <label class="field"><span>Class No.</span><input type="number" id="pipe-class-no" min="1" placeholder="4" /></label>
+          <label class="field"><span>Subject</span><input type="text" id="pipe-subject" placeholder="Physics" /></label>
+          <label class="field"><span>Topic</span><input type="text" id="pipe-topic" placeholder="Work-Energy Theorem" /></label>
+          <label class="field"><span>Teacher</span><input type="text" id="pipe-teacher" placeholder="Instructor Name" /></label>
+          <label class="field"><span>Checkpoint Interval (min)</span><input type="number" id="or-checkpoint-min" min="5" max="30" value="12" /></label>
+
+          <label class="small" style="grid-column: 1 / -1; display:flex; align-items:center; gap:0.5rem;">
+            <input type="checkbox" id="or-send-images" checked />
+            Send compressed board WebP images alongside subtitles (multimodal vision)
+          </label>
+
+          <label class="small" style="grid-column: 1 / -1; display:flex; align-items:center; gap:0.5rem;">
+            <input type="checkbox" id="pipe-use-ai" checked />
+            Use Multi-Provider AI Router when a key is configured (uncheck for instant offline deterministic build)
+          </label>
+
+          <div class="form-actions">
+            <button id="pipe-build-btn" class="primary-btn" type="button">Build .snote Package(s) Now</button>
+            <button id="pipe-checkpoint-toggle" class="secondary-btn" type="button">Start Auto-Checkpoint (10–15 min)</button>
+          </div>
+        </article>
 
         <article class="card">
           <h3>Generated <code>.snote</code> Packages</h3>
@@ -465,7 +562,7 @@
 
         <article class="card">
           <div class="card-header">
-            <h3>Persistent Study Dictionary (Zero Redundant AI Lookups)</h3>
+            <h3>Persistent Study Dictionary</h3>
             <span id="dict-count-badge" class="badge badge-outline">0 cached term(s)</span>
           </div>
           <form id="dict-add-form" class="form-grid" style="margin-bottom:0.9rem;">
@@ -479,12 +576,11 @@
         </article>
       </section>
 
-
-      <!-- VIEW: PHASE 6 INTERACTIVE NOTE READER -->
+      <!-- VIEW: INTERACTIVE NOTE READER -->
       <section id="view-reader" class="view">
         <div id="reader-empty" class="card empty-state">
           <h3>No note open in Reader</h3>
-          <p class="muted">Open any Smart or Personal <code>.snote</code> package from Library to read it with interactive math, dynamic bounding boxes, procedural diagrams, and click-to-define terms.</p>
+          <p class="muted">Open any <code>.snote</code> from Library, or load the Built-in Demo Note to explore math, bounding boxes, and procedural diagrams.</p>
         </div>
 
         <div id="reader-content" hidden>
@@ -498,22 +594,24 @@
                 <h2 id="reader-title" style="margin:0.2rem 0 0;">—</h2>
                 <p id="reader-meta" class="muted small"></p>
               </div>
-              <button id="reader-open-inspector-btn" class="ghost-btn small" type="button">Raw Inspector</button>
+              <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+                <button id="reader-export-snote-btn" class="secondary-btn small" type="button">Export .snote</button>
+                <button id="reader-open-inspector-btn" class="ghost-btn small dev-only" type="button">Raw Inspector</button>
+              </div>
             </div>
           </article>
           <div id="reader-body" style="display:flex;flex-direction:column;gap:1rem;"></div>
         </div>
       </section>
 
-
-      <!-- VIEW: PHASE 7 EXAM-DAY 3-LAYER HYBRID SEARCH & RAG -->
+      <!-- VIEW: HYBRID SEARCH & RAG -->
       <section id="view-search" class="view">
         <article class="card">
           <div class="card-header">
             <h3>Offline 3-Layer Hybrid Search &amp; Auto-Learning RAG (Ctrl+K)</h3>
             <button id="rag-rebuild-btn" class="secondary-btn small" type="button">Rebuild Vault Index</button>
           </div>
-          <p class="muted small">Combines <strong>BM25 Keyword</strong> + <strong>Factual Line Multi-Tags</strong> + <strong>Local 128-dim Vector</strong> + <strong>Fuzzy Typo Recovery</strong> via RRF. Offline <code>.snote</code> files stay untouched; global app learning boosts your best matches.</p>
+          <p class="muted small">BM25 Keyword + Factual Line Multi-Tags + Local 128-dim Vector + Fuzzy Typo Recovery across your entire Library.</p>
 
           <form id="rag-search-form">
             <div class="rag-search-bar">
@@ -554,11 +652,77 @@
         </article>
       </section>
 
-      <!-- VIEW 2: PACKAGE INSPECTOR -->
+      <!-- VIEW: BUILT-IN OBSIDIAN STUDIO -->
+      <section id="view-obsidian" class="view">
+        <article class="card">
+          <div class="card-header">
+            <h3>Built-in Obsidian Markdown Studio (<code>[[Wikilinks]]</code>, Callouts &amp; Math)</h3>
+            <div class="capture-controls">
+              <button id="obs-new-btn" class="ghost-btn small" type="button">New .md Note</button>
+              <button id="obs-export-snote-btn" class="secondary-btn small" type="button">Convert Open .snote &rarr; .md</button>
+              <button id="obs-download-md-btn" class="ghost-btn small" type="button">Download .md</button>
+              <button id="obs-save-btn" class="primary-btn small" type="button">Save Note</button>
+            </div>
+          </div>
+
+          <div class="obs-layout">
+            <aside>
+              <div class="small muted" style="margin-bottom:0.45rem;">Vault Notes (<code>vault/*.md</code>)</div>
+              <div id="obs-notes-list" class="obs-sidebar-list"></div>
+            </aside>
+
+            <div>
+              <label class="field" style="margin-bottom:0.65rem;">
+                <span>Note Slug / Filename</span>
+                <input type="text" id="obs-slug-input" placeholder="e.g., work-energy-theorem" />
+              </label>
+
+              <div class="obs-split">
+                <textarea id="obs-editor" class="obs-textarea" placeholder="# Title&#10;&#10;Write Obsidian Markdown with [[Wikilinks]], > [!tip] callouts, #tags, and $$LaTeX$$..."></textarea>
+                <div id="obs-preview" class="obs-preview-pane"></div>
+              </div>
+
+              <div style="margin-top:0.75rem;">
+                <span class="small muted">Incoming Backlinks: </span>
+                <span id="obs-backlinks"></span>
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- VIEW: LOCAL & GLOBAL KNOWLEDGE GRAPH -->
+      <section id="view-graph" class="view">
+        <article class="card">
+          <div class="card-header">
+            <h3>Interactive Knowledge Graph (Local &amp; Global)</h3>
+            <div class="tab-pills">
+              <button id="graph-mode-global" class="pill is-active" type="button">Global Graph (All .snote + Vault)</button>
+              <button id="graph-mode-local" class="pill" type="button">Local Graph (Current .snote)</button>
+              <button id="graph-refresh-btn" class="ghost-btn small" type="button">Refresh</button>
+              <button id="graph-export-png-btn" class="secondary-btn small" type="button">Save PNG</button>
+              <button id="graph-export-json-btn" class="ghost-btn small" type="button">Export JSON</button>
+            </div>
+          </div>
+
+          <div class="sub-toolbar" style="margin-top:0;margin-bottom:0.75rem;">
+            <input type="search" id="graph-filter-input" placeholder="Filter nodes by topic, tag, or subject..." style="flex:1;min-width:180px;padding:0.45rem 0.7rem;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);" />
+            <label class="small muted">Zoom <input id="graph-zoom" type="range" min="0.5" max="2.0" step="0.1" value="1.0" /></label>
+            <span class="small muted">Nodes: <strong id="graph-stat-nodes">0</strong> · Edges: <strong id="graph-stat-edges">0</strong></span>
+          </div>
+
+          <div class="graph-stage">
+            <canvas id="graph-canvas" width="960" height="500"></canvas>
+          </div>
+          <p id="graph-selected-info" class="muted small" style="margin-top:0.55rem;">Drag any node to rearrange. Blue = .snote, Green = Obsidian .md, Yellow = #tag, Purple = Subject.</p>
+        </article>
+      </section>
+
+      <!-- VIEW: PACKAGE INSPECTOR (DEVELOPER MODE ONLY) -->
       <section id="view-inspector" class="view">
         <div id="inspector-empty" class="card empty-state">
           <h3>No .snote package loaded</h3>
-          <p class="muted">Open a <code>.snote</code> archive from the Library view or top-right button to inspect its metadata, validation checks, subtitles, board images, and archive entries.</p>
+          <p class="muted">Open a <code>.snote</code> archive from Library to inspect its metadata, validation checks, subtitles, board images, and raw archive entries.</p>
         </div>
 
         <div id="inspector-content" hidden>
@@ -634,20 +798,11 @@
         </div>
       </section>
 
-      <!-- VIEW 3: PHASE BUILD STATUS -->
-      <section id="view-phases" class="view">
-        <article class="card">
-          <h3>8-Phase Roadmap (Repo Ground Truth)</h3>
-          <p class="muted">Tracks implemented components in this repository versus planned upcoming phases.</p>
-          <ul class="roadmap-list" id="roadmap-list"></ul>
-        </article>
-      </section>
-
-      <!-- VIEW 4: SETTINGS -->
+      <!-- VIEW: SETTINGS -->
       <section id="view-settings" class="view">
         <article class="card" id="theme-studio-card">
-          <h3>Theme &amp; Layout Studio (Editable Anytime After Install)</h3>
-          <p class="muted small">Customize colors, typography, spacing, and card radius directly on your Windows PC or Android phone—export or import JSON presets anytime.</p>
+          <h3>Theme &amp; Layout Studio</h3>
+          <p class="muted small">Customize colors, typography, spacing, and card radius anytime—export or import JSON presets.</p>
 
           <div id="ts-presets" class="preset-grid"></div>
 
@@ -673,7 +828,7 @@
             </label>
 
             <label class="field">
-              <span>Card Corner Radius (<strong id="ts-radius-val">12px</strong>)</span>
+              <span>Card Corner Radius (<strong id="ts-radius-val">16px</strong>)</span>
               <input type="range" id="ts-radius" min="0" max="20" step="1" />
             </label>
 
@@ -703,12 +858,117 @@
           </div>
         </article>
 
+        <article class="card">
+          <h3>Guide, Demo &amp; Developer Options</h3>
+          <div class="toggle-row">
+            <div>
+              <strong>Developer Mode</strong>
+              <p class="muted small">Show Runtime Environment, Local Workspace Paths, and Raw Package Inspector. Keep off for a clean study UI.</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="set-dev-mode" />
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+          <div class="form-actions" style="margin-top:0.85rem;">
+            <button id="replay-tutorial-btn" class="secondary-btn" type="button">Replay Interactive Tutorial</button>
+            <button id="settings-demo-btn" class="ghost-btn" type="button">Load Built-in Demo Note</button>
+          </div>
+        </article>
+
+
+        <article class="card">
+          <h3>Storage Optimization &amp; Automatic Cleanup</h3>
+          <p class="muted small">Keeps 100-minute lectures compact on both Windows and Android. On Android, user notes are stored in <code>Documents/AutoNotes/</code> when permitted by the OS.</p>
+
+          <div class="toggle-row" style="margin-bottom:0.55rem;">
+            <div>
+              <strong>Prune Redundant Raw Frames (Keep &plusmn;5 Safety Frames)</strong>
+              <p class="muted small">Automatically deletes unneeded frames after page detection while keeping &plusmn;5 neighbor frames per page.</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="set-prune-frames" checked />
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+
+          <div class="toggle-row" style="margin-bottom:0.55rem;">
+            <div>
+              <strong>Auto-Delete Raw Audio Every 5 Completed Subtitle Chunks</strong>
+              <p class="muted small">Deletes each batch of 5 raw <code>.wav</code> files as soon as their subtitles are saved.</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="set-auto-del-audio" checked />
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+
+          <div class="toggle-row">
+            <div>
+              <strong>Auto-Clean Temp Frames After Building <code>.snote</code></strong>
+              <p class="muted small">Removes remaining temp frames once compressed <code>pages/pXX.webp</code> slides are bundled inside your <code>.snote</code>.</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="set-auto-clean-build" />
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+        </article>
+
+        <article class="card">
+          <h3>Full Backup &amp; Restore (<code>.zip</code>)</h3>
+          <p class="muted small">Export your entire Library (<code>.snote</code>), Obsidian Vault (<code>.md</code>), Subtitles, Study Dictionary, Knowledge Graph, and Settings into one portable ZIP for easy transfer between Android and Windows.</p>
+          <label class="small" style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.75rem;">
+            <input type="checkbox" id="backup-include-keys" />
+            Include saved API keys inside backup ZIP (leave unchecked if sharing the backup)
+          </label>
+          <div class="form-actions">
+            <button id="backup-export-btn" class="primary-btn" type="button">Export Full Backup (.zip)</button>
+            <input id="backup-restore-input" type="file" accept=".zip,.json" hidden />
+            <button id="backup-restore-btn" class="secondary-btn" type="button">Restore from Backup (.zip)</button>
+          </div>
+        </article>
+
+        <article class="card" id="cloud-sync-card">
+          <div class="card-header">
+            <h3>Cloud Sync Notes <span class="badge badge-outline">Beta</span></h3>
+            <span id="cloud-auth-status" class="muted small">Not signed in (100% offline mode)</span>
+          </div>
+          <p class="muted small">Optional manual sync across Windows &amp; Android using your own free Supabase project (1 GB storage). Free-tier projects pause after 7 days of inactivity. Full auto-sync &amp; conflict resolution coming in v1.3.0.</p>
+          <div class="form-grid">
+            <label class="field">
+              <span>Supabase Project URL</span>
+              <input type="url" id="cloud-url" placeholder="https://xxxx.supabase.co" />
+            </label>
+            <label class="field">
+              <span>Supabase Anon Public Key</span>
+              <input type="password" id="cloud-anon-key" placeholder="eyJ..." />
+            </label>
+            <label class="field">
+              <span>Storage Bucket Name</span>
+              <input type="text" id="cloud-bucket" value="autonotes-sync" />
+            </label>
+            <label class="field">
+              <span>Account Email</span>
+              <input type="email" id="cloud-email" placeholder="you@example.com" />
+            </label>
+            <label class="field" style="grid-column:1/-1;">
+              <span>Account Password</span>
+              <input type="password" id="cloud-password" placeholder="Password (6+ chars)" />
+            </label>
+            <div class="form-actions">
+              <button id="cloud-signin-btn" class="primary-btn" type="button">Sign In</button>
+              <button id="cloud-signup-btn" class="secondary-btn" type="button">Sign Up</button>
+              <button id="cloud-signout-btn" class="ghost-btn" type="button" disabled>Sign Out</button>
+              <button id="cloud-push-btn" class="secondary-btn" type="button" disabled>Push Notes to Cloud</button>
+              <button id="cloud-pull-btn" class="secondary-btn" type="button" disabled>Pull Notes from Cloud</button>
+            </div>
+          </div>
+        </article>
+
         <form id="settings-form" class="card form-grid">
-          <h3>Local Capture &amp; Defaults (Stored Only on This Device)</h3>
-          <p class="muted small">
-            Settings are saved in local storage on your device. Never commit API keys to GitHub.
-            Bring-your-own API key entry for transcription and note generation connects in Phases 4–5.
-          </p>
+          <h3>Local Capture &amp; Defaults</h3>
+          <p class="muted small">Saved locally on this device. Configure API keys and per-subject/batch models inside the Builder tab.</p>
 
           <label class="field">
             <span>Default Batch Name</span>
@@ -744,7 +1004,7 @@
           </label>
 
           <label class="field">
-            <span>OpenRouter Base URL (non-secret config)</span>
+            <span>Default OpenRouter Base URL</span>
             <input type="url" id="set-openrouter-url" placeholder="https://openrouter.ai/api/v1" />
           </label>
 
@@ -757,8 +1017,7 @@
     </main>
   </div>
 
-
-  <!-- Phase 6 Dynamic Bounding-Box Overlay Modal -->
+  <!-- Dynamic Bounding-Box Overlay Modal -->
   <div id="box-modal" class="modal-backdrop" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="box-modal-title">
       <div class="card-header">
@@ -770,7 +1029,7 @@
     </div>
   </div>
 
-  <!-- Phase 6 Click-to-Define Study Dictionary Popover -->
+  <!-- Click-to-Define Study Dictionary Popover -->
   <div id="term-popover" class="term-popover" role="dialog" hidden>
     <div class="term-pop-head">
       <strong id="term-pop-title">Term</strong>
@@ -779,6 +1038,26 @@
     <div id="term-pop-def" class="small"></div>
     <div id="term-pop-summary" class="small" style="margin-top:0.45rem;font-weight:600;" hidden></div>
     <div id="term-pop-context" class="muted small" style="margin-top:0.45rem;" hidden></div>
+  </div>
+
+  <!-- In-App Interactive Demo & Tutorial Modal -->
+  <div id="tutorial-modal" class="modal-backdrop" hidden>
+    <div class="modal-card tutorial-card" role="dialog" aria-modal="true" aria-labelledby="tut-title">
+      <div class="card-header">
+        <span id="tut-step-badge" class="badge">Step 1 of 8</span>
+        <button id="tut-skip-btn" class="ghost-btn small" type="button">Skip Tutorial</button>
+      </div>
+      <h2 id="tut-title" style="margin:0.25rem 0 0.5rem;">Welcome to AutoNotes</h2>
+      <p id="tut-body" style="margin:0 0 0.65rem;line-height:1.6;"></p>
+      <p id="tut-tip" class="muted small" style="padding:0.6rem 0.8rem;border-radius:10px;background:var(--surface-2);"></p>
+      <div class="form-actions" style="justify-content:space-between;margin-top:1.1rem;">
+        <button id="tut-demo-btn" class="secondary-btn" type="button">Load Built-in Demo Note</button>
+        <div style="display:flex;gap:0.5rem;">
+          <button id="tut-back-btn" class="ghost-btn" type="button">Back</button>
+          <button id="tut-next-btn" class="primary-btn" type="button">Next</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="js/app.js"></script>

@@ -13,6 +13,7 @@
  */
 
 import {
+  deleteAudioChunks,
   diarizeSessionAudio,
   exportSessionSubtitles,
   listSessionAudioChunks,
@@ -309,11 +310,28 @@ export async function initSubtitlesUi(showBanner) {
           { start_ms: 7600, end_ms: 11200, text: "Haan bilkul, saare forces ka total work count hota hai!", language: "hi-en" },
         ];
       } else {
+        const autoDeleteAudio = localStorage.getItem("autonotes.auto_del_audio.v1") !== "false";
+        let batchWavs = [];
+        let deletedTotal = 0;
         for (let i = 0; i < wavPaths.length; i += 1) {
           const b64 = await readAudioChunkBase64(wavPaths[i]);
           const blob = base64ToBlob(b64, "audio/wav");
           const segs = await transcribeWavChunk(blob, i * chunkSec * 1000, activeCfg);
           sttSegments.push(...segs);
+          batchWavs.push(wavPaths[i]);
+
+          // Rolling save + delete every 5 completed audio chunks so disk stays tiny
+          if (batchWavs.length >= 5 || i === wavPaths.length - 1) {
+            const partialCues = attachDiarizationToCues(sttSegments, diarized);
+            await exportSessionSubtitles(sessionDir || null, baseName, partialCues);
+            if (autoDeleteAudio && partialCues.length > 0) {
+              deletedTotal += await deleteAudioChunks(batchWavs);
+            }
+            batchWavs = [];
+          }
+        }
+        if (deletedTotal > 0) {
+          showBanner(`Rolling cleanup deleted ${deletedTotal} raw WAV chunk(s) after saving subtitles.`, "ok");
         }
       }
 
@@ -390,5 +408,43 @@ export async function initSubtitlesUi(showBanner) {
       updateOverlayDisplay();
       renderCueList();
     }
+  });
+}
+
+
+export async function triggerAutoSubtitlesForSession(sessionDir, baseName, showBanner) {
+  if ($("sub-session-dir")) $("sub-session-dir").value = sessionDir || "";
+  if ($("sub-export-name") && baseName) $("sub-export-name").value = baseName;
+  $("sub-run-pipeline-btn")?.click();
+  if (showBanner) {
+    showBanner("Auto-subtitles started for your completed capture session (rolling 5-chunk cleanup active).", "ok");
+  }
+}
+
+export function initSubtitleDownloadButton(showBanner) {
+  $("sub-download-srt-btn")?.addEventListener("click", () => {
+    if (!loadedCues.length) {
+      showBanner("Load or generate subtitles first before downloading.", "warn");
+      return;
+    }
+    const fmt = (ms) => {
+      const s = Math.floor(ms / 1000);
+      const r = ms % 1000;
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const sec = s % 60;
+      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")},${String(r).padStart(3, "0")}`;
+    };
+    const srt = loadedCues
+      .map((c, idx) => `${idx + 1}\n${fmt(c.start_ms)} --> ${fmt(c.end_ms)}\n[p${String(c.page_id || 1).padStart(2, "0")}] [${c.speaker || "Teacher"}] ${c.text}\n`)
+      .join("\n");
+    const blob = new Blob([srt], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${($("sub-export-name")?.value || "subtitles").trim()}.srt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showBanner(`Downloaded ${a.download}.`, "ok");
   });
 }

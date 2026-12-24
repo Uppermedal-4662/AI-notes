@@ -68,6 +68,9 @@ jobs:
       - name: Patch AndroidManifest.xml and MainActivity.kt for .snote file opening
         run: python3 scripts/patch_android_manifest.py --android-dir src-tauri/gen/android
 
+      - name: Patch AndroidManifest.xml and MainActivity.kt for OS Capture & Floating Bubble
+        run: python3 scripts/patch_android_capture.py --android-dir src-tauri/gen/android
+
       - name: Build Android APK
         env:
           TARGET_ABI: ${{ inputs.target || 'aarch64' }}

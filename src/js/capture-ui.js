@@ -10,8 +10,12 @@
  */
 
 import {
+  closeFloatingHud,
   getCaptureStatus,
+  isAndroidRuntime,
   isTauriRuntime,
+  openFloatingHud,
+  requestAndroidOverlayPermission,
   listCaptureTargets,
   markManualPage,
   setCapturePause,
@@ -19,9 +23,12 @@ import {
   stopCaptureSession,
 } from "./bridge.js";
 import { formatDuration } from "./snote-schema.js";
+import { refreshCaptureSessions } from "./session-picker.js";
+import { triggerAutoSubtitlesForSession } from "./subtitle-player.js";
 
 let pollTimer = null;
 let currentStatus = null;
+let lastShownError = null;
 
 const $ = (id) => document.getElementById(id);
 
@@ -74,7 +81,7 @@ function renderStatus(status) {
     else stateLabel = "Recording Live";
   }
 
-  $("cap-state-badge").textContent = stateLabel;
+  $("cap-state-badge").textContent = status?.serial_id ? `[${status.serial_id}] ${stateLabel}` : stateLabel;
   $("cap-state-badge").className = `badge ${active ? (bothPaused ? "badge-outline" : "is-personal") : "badge-outline"}`;
 
   $("cap-elapsed").textContent = active ? formatDuration(status.elapsed_seconds) : "0:00";
@@ -85,13 +92,20 @@ function renderStatus(status) {
   $("cap-session-dir").textContent = status?.session_dir || "—";
 }
 
-function startPolling() {
+function startPolling(showBanner) {
   stopPolling();
   pollTimer = setInterval(async () => {
     try {
       const status = await getCaptureStatus();
       renderStatus(status);
-      if (!status.active) stopPolling();
+      if (status.last_error && status.last_error !== lastShownError) {
+        lastShownError = status.last_error;
+        showBanner(`Capture notice: ${status.last_error}`, "err");
+      }
+      if (!status.active) {
+        stopPolling();
+        closeFloatingHud().catch(() => {});
+      }
     } catch {
       // Keep UI resilient during transient polls
     }
@@ -118,6 +132,28 @@ export async function initCaptureUi(showBanner, loadSettings) {
   await refreshCaptureTargets();
   renderStatus(await getCaptureStatus());
 
+  const floatBtn = $("cap-floating-btn");
+  if (floatBtn) {
+    floatBtn.textContent = isAndroidRuntime()
+      ? "Enable Floating Bubble (Android)"
+      : "Open Floating HUD";
+    floatBtn.addEventListener("click", async () => {
+      try {
+        if (isAndroidRuntime()) {
+          await requestAndroidOverlayPermission();
+          showBanner("Opened Android 'Display over other apps' settings — enable AutoNotes so the floating bubble appears over lectures.", "ok");
+        } else if (isTauriRuntime()) {
+          await openFloatingHud();
+          showBanner("Opened always-on-top Floating Capture HUD.", "ok");
+        } else {
+          showBanner("Floating HUD / Bubble runs in the installed Windows .exe or Android .apk.", "warn");
+        }
+      } catch (err) {
+        showBanner(`Could not open floating controls: ${err.message || err}`, "err");
+      }
+    });
+  }
+
   $("cap-refresh-targets").addEventListener("click", async () => {
     await refreshCaptureTargets();
     showBanner("Capture targets refreshed.", "ok");
@@ -138,10 +174,19 @@ export async function initCaptureUi(showBanner, loadSettings) {
         platform: $("cap-platform").value.trim() || "Browser",
         audio_chunk_seconds: Math.min(60, Math.max(5, Number($("cap-chunk-sec").value) || 15)),
       };
+      lastShownError = null;
       const status = await startCaptureSession(request);
       renderStatus(status);
-      startPolling();
-      showBanner(`Capture started (${status.backend}).`, "ok");
+      startPolling(showBanner);
+      if (isTauriRuntime() && !isAndroidRuntime()) {
+        openFloatingHud().catch(() => {});
+      }
+      showBanner(
+        isAndroidRuntime()
+          ? "Capture requested! Accept the Android screen-capture prompt to begin saving frames & audio."
+          : `Capture started (${status.backend}) with Floating HUD.`,
+        "ok"
+      );
     } catch (err) {
       showBanner(`Could not start capture: ${err.message || err}`, "err");
     }
@@ -149,13 +194,21 @@ export async function initCaptureUi(showBanner, loadSettings) {
 
   $("cap-stop-btn").addEventListener("click", async () => {
     try {
+      const stoppedDir = currentStatus?.session_dir || "";
       const manifest = await stopCaptureSession();
       stopPolling();
+      closeFloatingHud().catch(() => {});
       renderStatus(await getCaptureStatus());
+      await refreshCaptureSessions(stoppedDir || null);
+      const serialTag = manifest.serial_id ? `[${manifest.serial_id}] ` : "";
       showBanner(
-        `Capture stopped. Saved ${manifest.frames_saved} frame(s), ${manifest.audio_chunks_saved} audio chunk(s), ${manifest.manual_page_marks} page mark(s).`,
+        `${serialTag}Capture stopped. Saved ${manifest.frames_saved} frame(s), ${manifest.audio_chunks_saved} audio chunk(s).`,
         "ok"
       );
+      if ($("cap-auto-subtitles")?.checked && stoppedDir) {
+        const baseName = `${manifest.serial_id || "sess"}_${manifest.subject || "lecture"}_subtitles`;
+        await triggerAutoSubtitlesForSession(stoppedDir, baseName, showBanner);
+      }
     } catch (err) {
       showBanner(`Stop failed: ${err.message || err}`, "err");
     }

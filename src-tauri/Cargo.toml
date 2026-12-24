@@ -1,9 +1,9 @@
 [package]
 name = "autonotes"
-version = "0.3.0"
+version = "1.2.0"
 description = "Free, open-source lecture note maker and interactive .snote viewer"
 authors = ["AutoNotes Contributors"]
-license = "MIT"
+license = "GPL-3.0-or-later"
 edition = "2021"
 
 # Library target is required for Tauri v2 Android/iOS mobile builds.

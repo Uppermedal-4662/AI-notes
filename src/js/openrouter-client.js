@@ -1,3 +1,6 @@
+import { callRoutedModel, hasConfiguredRouteForBuild } from "./ai-router.js";
+export { hasConfiguredRouteForBuild };
+
 /**
  * Phase 5 OpenRouter BYO-Key AI Pipeline Client (Zero-Hallucination Source-Locked).
  *
@@ -94,13 +97,11 @@ export async function generateNotesViaOpenRouter({
   sessionInput,
   cachedDictionary,
   config,
+  subjectTrack = "General",
+  batchName = "",
   onlyPageIds = null,
 }) {
   const cfg = { ...DEFAULT_OPENROUTER_CONFIG, ...config };
-  if (!cfg.api_key) {
-    throw new Error("OpenRouter API key is not set. Enter your free key or use Offline Deterministic Build.");
-  }
-
   const cues = (sessionInput.transcript_cues || []).filter(
     (c) => !onlyPageIds || onlyPageIds.includes(c.page_id)
   );
@@ -121,45 +122,21 @@ export async function generateNotesViaOpenRouter({
     cached_terms: cachedList.slice(0, 120),
   };
 
-  const contentParts = [{ type: "text", text: JSON.stringify(userPayload) }];
-  if (cfg.send_board_images) {
-    for (const img of images.slice(0, 12)) {
-      contentParts.push({
-        type: "image_url",
-        image_url: { url: img.data_url },
-      });
-    }
-  }
+  const imageDataUrls = cfg.send_board_images
+    ? images.slice(0, 12).map((img) => img.data_url).filter(Boolean)
+    : [];
 
-  const base = (cfg.base_url || DEFAULT_OPENROUTER_CONFIG.base_url).replace(/\/+$/, "");
-  const resp = await fetch(`${base}/chat/completions`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${cfg.api_key}`,
-      "HTTP-Referer": "https://autonotes.local",
-      "X-Title": "AutoNotes",
-    },
-    body: JSON.stringify({
-      model: cfg.model || "openrouter/free",
-      temperature: 0.15,
-      messages: [
-        { role: "system", content: buildSystemPrompt(mode) },
-        { role: "user", content: contentParts },
-      ],
-    }),
+  const taskId = mode === "personal" ? "personal_notes" : "smart_notes";
+  const { text } = await callRoutedModel({
+    taskId,
+    subjectTrack,
+    batchName,
+    systemPrompt: buildSystemPrompt(mode),
+    userText: JSON.stringify(userPayload),
+    imageDataUrls,
+    temperature: 0.15,
   });
-
-  if (!resp.ok) {
-    throw new Error(`OpenRouter API error (${resp.status}): ${await resp.text()}`);
-  }
-
-  const data = await resp.json();
-  const msgContent = data?.choices?.[0]?.message?.content;
-  if (!msgContent) {
-    throw new Error("OpenRouter returned an empty response.");
-  }
-  return parseModelJsonResponse(msgContent);
+  return parseModelJsonResponse(text);
 }
 
 /**

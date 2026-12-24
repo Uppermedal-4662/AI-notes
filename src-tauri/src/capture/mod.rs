@@ -64,6 +64,7 @@ pub struct PauseUpdateRequest {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CaptureStatus {
     pub active: bool,
+    pub serial_id: Option<String>,
     pub session_id: Option<String>,
     pub session_dir: Option<String>,
     pub backend: String,
@@ -74,12 +75,15 @@ pub struct CaptureStatus {
     pub frames_saved: u64,
     pub audio_chunks_saved: u64,
     pub manual_page_marks: u64,
+    pub last_error: Option<String>,
 }
 
 /// Persisted `session.json` manifest written inside each capture session folder.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SessionManifest {
     pub schema_version: String,
+    #[serde(default)]
+    pub serial_id: String,
     pub session_id: String,
     pub backend: String,
     pub target_id: String,
@@ -106,6 +110,25 @@ pub struct CaptureControlFlags {
     pub stop: AtomicBool,
     pub pause_video: AtomicBool,
     pub pause_audio: AtomicBool,
+    pub last_error: Mutex<Option<String>>,
+}
+
+impl CaptureControlFlags {
+    pub fn set_error(&self, msg: &str) {
+        if let Ok(mut g) = self.last_error.lock() {
+            *g = Some(msg.to_string());
+        }
+    }
+
+    pub fn clear_error(&self) {
+        if let Ok(mut g) = self.last_error.lock() {
+            *g = None;
+        }
+    }
+
+    pub fn get_error(&self) -> Option<String> {
+        self.last_error.lock().ok().and_then(|g| g.clone())
+    }
 }
 
 /// Shared lock-free counters updated by capture workers.
@@ -144,6 +167,124 @@ struct ActiveSession {
 #[derive(Default)]
 pub struct CaptureManager {
     active: Mutex<Option<ActiveSession>>,
+}
+
+
+/// Summary of a stored capture session for the searchable UI Session Picker.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CaptureSessionSummary {
+    pub serial_id: String,
+    pub session_id: String,
+    pub session_dir: String,
+    pub batch_name: String,
+    pub class_number: Option<u32>,
+    pub subject: String,
+    pub topic: String,
+    pub teacher_name: String,
+    pub class_date: String,
+    pub started_unix_ms: u64,
+    pub frames_count: usize,
+    pub audio_chunks_count: usize,
+    pub has_timeline: bool,
+    pub has_subtitles: bool,
+}
+
+/// Formats a 1-based monotonic counter into A1..A10000, B1..B10000, ..., Z1..Z10000, AA1...
+pub fn format_serial_id(counter: u64) -> String {
+    let n = counter.max(1) - 1;
+    let letter_idx = n / 10_000;
+    let num = (n % 10_000) + 1;
+
+    let mut prefix = String::new();
+    let mut rem = letter_idx;
+    loop {
+        let ch = (b'A' + ((rem % 26) as u8)) as char;
+        prefix.insert(0, ch);
+        if rem < 26 {
+            break;
+        }
+        rem = (rem / 26) - 1;
+    }
+    format!("{prefix}{num}")
+}
+
+/// Allocates and persists the next session serial ID in `<recordings_root>/session_counter.json`.
+pub fn allocate_next_serial_id(recordings_root: &Path) -> String {
+    let counter_path = recordings_root.join("session_counter.json");
+    let current = std::fs::read_to_string(&counter_path)
+        .ok()
+        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+        .and_then(|v| v.get("next").and_then(Value::as_u64))
+        .unwrap_or(1)
+        .max(1);
+    let serial = format_serial_id(current);
+    let _ = std::fs::create_dir_all(recordings_root);
+    let _ = std::fs::write(
+        &counter_path,
+        serde_json::json!({ "next": current + 1, "last_serial": serial }).to_string(),
+    );
+    serial
+}
+
+/// Builds a `CaptureSessionSummary` from a session directory (containing `session.json`).
+pub fn summarize_session_dir(session_dir: &Path) -> Result<CaptureSessionSummary, String> {
+    let manifest_path = session_dir.join("session.json");
+    let raw = std::fs::read_to_string(&manifest_path)
+        .map_err(|e| format!("Cannot read session.json in '{}': {e}", session_dir.display()))?;
+    let m: SessionManifest = serde_json::from_str(&raw)
+        .map_err(|e| format!("Invalid session.json: {e}"))?;
+
+    let count_files = |sub: &str| -> usize {
+        let p = session_dir.join(sub);
+        std::fs::read_dir(p)
+            .ok()
+            .map(|rd| rd.filter_map(|e| e.ok()).filter(|e| e.path().is_file()).count())
+            .unwrap_or(0)
+    };
+
+    let serial = if m.serial_id.trim().is_empty() {
+        "LEGACY".to_string()
+    } else {
+        m.serial_id
+    };
+
+    Ok(CaptureSessionSummary {
+        serial_id: serial,
+        session_id: m.session_id,
+        session_dir: session_dir.to_string_lossy().to_string(),
+        batch_name: m.batch_name,
+        class_number: m.class_number,
+        subject: m.subject,
+        topic: m.topic,
+        teacher_name: m.teacher_name,
+        class_date: m.class_date,
+        started_unix_ms: m.started_unix_ms,
+        frames_count: count_files("frames"),
+        audio_chunks_count: count_files("audio"),
+        has_timeline: session_dir.join("page_timeline.json").is_file(),
+        has_subtitles: session_dir.join("subtitles.srt").is_file()
+            || session_dir.join("transcript.json").is_file(),
+    })
+}
+
+/// Lists all capture sessions inside `<recordings_root>`, newest first.
+pub fn list_capture_sessions(recordings_root: &Path) -> Vec<CaptureSessionSummary> {
+    if !recordings_root.is_dir() {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    if let Ok(rd) = std::fs::read_dir(recordings_root) {
+        for entry in rd.flatten() {
+            let p = entry.path();
+            if p.is_dir() && p.join("session.json").is_file() {
+                if let Ok(sum) = summarize_session_dir(&p) {
+                    out.push(sum);
+                }
+            }
+        }
+    }
+    out.sort_by(|a, b| b.started_unix_ms.cmp(&a.started_unix_ms));
+    out
 }
 
 /// Returns current UNIX timestamp in milliseconds.
@@ -243,8 +384,9 @@ impl CaptureManager {
         }
 
         let started_unix_ms = now_unix_ms();
+        let serial_id = allocate_next_serial_id(recordings_root);
         let slug = sanitize_slug(&format!("{}_{}", req.subject, req.topic));
-        let session_id = format!("sess_{started_unix_ms}_{slug}");
+        let session_id = format!("{serial_id}_{started_unix_ms}_{slug}");
         let session_dir = recordings_root.join(&session_id);
 
         std::fs::create_dir_all(session_dir.join("frames"))
@@ -255,6 +397,7 @@ impl CaptureManager {
         let chunk_seconds = req.audio_chunk_seconds.clamp(5, 60);
         let manifest = SessionManifest {
             schema_version: "1.0".to_string(),
+            serial_id: serial_id.clone(),
             session_id: session_id.clone(),
             backend: current_backend_name().to_string(),
             target_id: req.target_id.clone(),
@@ -450,6 +593,7 @@ impl CaptureManager {
 fn build_status(active: &ActiveSession) -> CaptureStatus {
     CaptureStatus {
         active: true,
+        serial_id: Some(active.manifest.serial_id.clone()),
         session_id: Some(active.manifest.session_id.clone()),
         session_dir: Some(active.session_dir.to_string_lossy().to_string()),
         backend: active.manifest.backend.clone(),
@@ -460,12 +604,14 @@ fn build_status(active: &ActiveSession) -> CaptureStatus {
         frames_saved: active.counters.frames_saved.load(Ordering::SeqCst),
         audio_chunks_saved: active.counters.audio_chunks_saved.load(Ordering::SeqCst),
         manual_page_marks: active.counters.manual_page_marks.load(Ordering::SeqCst),
+        last_error: active.flags.get_error(),
     }
 }
 
 fn idle_status() -> CaptureStatus {
     CaptureStatus {
         active: false,
+        serial_id: None,
         session_id: None,
         session_dir: None,
         backend: current_backend_name().to_string(),
@@ -476,6 +622,7 @@ fn idle_status() -> CaptureStatus {
         frames_saved: 0,
         audio_chunks_saved: 0,
         manual_page_marks: 0,
+        last_error: None,
     }
 }
 

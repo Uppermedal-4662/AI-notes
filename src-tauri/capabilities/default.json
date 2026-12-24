@@ -1,12 +1,17 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Default Phase 1 capability set. All .snote archive parsing and workspace folder management run in validated Rust commands; minimal core/dialog/fs defaults are granted to the main window.",
+  "description": "Default capability set for AutoNotes main window and floating desktop capture HUD.",
   "windows": [
-    "main"
+    "main",
+    "floating_hud"
   ],
   "permissions": [
     "core:default",
+    "core:window:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-close",
+    "core:window:allow-set-focus",
     "dialog:default",
     "fs:default"
   ]

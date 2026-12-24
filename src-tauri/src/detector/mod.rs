@@ -37,8 +37,31 @@ pub struct PageDetectorConfig {
     pub revisit_hash_threshold: u32,
     /// Minimum fraction of sampled pixels changing color to consider a slide flip.
     pub background_diff_threshold: f32,
+    /// Minimum fraction of 6x4 spatial board tiles that must change for a visual flip
+    /// (rejects localized teacher walking, physical handwriting, and webinar webcam PiP).
+    #[serde(default = "default_tile_change_fraction")]
+    pub min_changed_tile_fraction: f32,
     /// Maximum width in pixels for compressed final `pages/pXX.webp` snapshots.
     pub max_output_width: u32,
+    /// When true, keeps only +/- `safety_frames_radius` frames around each locked page snapshot
+    /// and deletes all other redundant raw frames to prevent multi-GB disk bloat.
+    #[serde(default = "default_prune_frames")]
+    pub prune_redundant_frames: bool,
+    /// Number of neighbor frames to keep before and after each locked page snapshot (default +/- 5).
+    #[serde(default = "default_safety_radius")]
+    pub safety_frames_radius: usize,
+}
+
+fn default_prune_frames() -> bool {
+    true
+}
+
+fn default_safety_radius() -> usize {
+    5
+}
+
+fn default_tile_change_fraction() -> f32 {
+    0.38
 }
 
 impl Default for PageDetectorConfig {
@@ -50,7 +73,10 @@ impl Default for PageDetectorConfig {
             flip_hash_threshold: 14,
             revisit_hash_threshold: 8,
             background_diff_threshold: 0.22,
+            min_changed_tile_fraction: 0.38,
             max_output_width: 1280,
+            prune_redundant_frames: true,
+            safety_frames_radius: 5,
         }
     }
 }
@@ -88,6 +114,8 @@ pub struct PageTimeline {
     pub debounced_accidental_flips: u32,
     pub revisit_merges: u32,
     pub manual_splits_applied: u32,
+    #[serde(default)]
+    pub frames_pruned: usize,
     pub pages: Vec<DetectedPage>,
     pub spans: Vec<PageTimeSpan>,
 }
@@ -98,6 +126,8 @@ pub struct FrameSample {
     pub elapsed_ms: u64,
     pub source_path: PathBuf,
     pub dhash: u64,
+    pub edge_dhash: u64,
+    pub tile_grid: [u8; 24],
     pub base_bg_rgb: [u8; 3],
     pub ink_ratio: f32,
     pub roi_page_number: Option<u32>,
@@ -127,6 +157,72 @@ pub fn compute_dhash(img: &DynamicImage) -> u64 {
         }
     }
     hash
+}
+
+/// Computes a polarity-invariant 64-bit gradient/edge dHash so whiteboards,
+/// blackboards, greenboards, and mixed webinar slides compare symmetrically.
+pub fn compute_polarity_invariant_dhash(img: &DynamicImage) -> u64 {
+    let small = img.resize_exact(10, 9, FilterType::Triangle).to_luma8();
+    let mut grad = [[0u8; 9]; 8];
+    for y in 0..8u32 {
+        for x in 0..9u32 {
+            let c = small.get_pixel(x, y)[0] as i32;
+            let r = small.get_pixel(x + 1, y)[0] as i32;
+            let d = small.get_pixel(x, y + 1)[0] as i32;
+            grad[y as usize][x as usize] = ((c - r).abs() + (c - d).abs()).min(255) as u8;
+        }
+    }
+    let mut hash: u64 = 0;
+    let mut bit = 0u32;
+    for y in 0..8usize {
+        for x in 0..8usize {
+            if grad[y][x] > grad[y][x + 1] {
+                hash |= 1u64 << bit;
+            }
+            bit += 1;
+        }
+    }
+    hash
+}
+
+/// Computes a 6x4 (24-tile) background-normalized contrast grid.
+/// Comparing tiles isolates localized teacher movement, hand writing, or a webinar
+/// webcam box (only 1-6 tiles change) from an actual full-board slide flip (>= 9 tiles).
+pub fn compute_spatial_tile_grid(img: &DynamicImage, base_bg_rgb: [u8; 3]) -> [u8; 24] {
+    let thumb = img.resize_exact(48, 32, FilterType::Triangle).to_rgb8();
+    let mut grid = [0u8; 24];
+    let bg_luma = ((base_bg_rgb[0] as i32) * 30
+        + (base_bg_rgb[1] as i32) * 59
+        + (base_bg_rgb[2] as i32) * 11)
+        / 100;
+
+    for ty in 0..4u32 {
+        for tx in 0..6u32 {
+            let mut contrast_sum: u32 = 0;
+            let mut count: u32 = 0;
+            for py in (ty * 8)..((ty + 1) * 8) {
+                for px in (tx * 8)..((tx + 1) * 8) {
+                    let p = thumb.get_pixel(px, py);
+                    let luma = ((p[0] as i32) * 30 + (p[1] as i32) * 59 + (p[2] as i32) * 11) / 100;
+                    contrast_sum += (luma - bg_luma).unsigned_abs();
+                    count += 1;
+                }
+            }
+            grid[(ty * 6 + tx) as usize] = (contrast_sum / count.max(1)).min(255) as u8;
+        }
+    }
+    grid
+}
+
+/// Returns the fraction (`0.0..=1.0`) of 6x4 spatial tiles whose contrast changed significantly.
+pub fn changed_tile_fraction(a: &[u8; 24], b: &[u8; 24]) -> f32 {
+    let mut changed = 0u32;
+    for i in 0..24 {
+        if (a[i] as i32 - b[i] as i32).abs() >= 18 {
+            changed += 1;
+        }
+    }
+    (changed as f32) / 24.0
 }
 
 /// Hamming distance between two 64-bit perceptual hashes (0 = identical, 64 = opposite).
@@ -358,29 +454,47 @@ impl PageDetectorEngine {
     }
 
     fn is_candidate_flip(&self, current: &FrameSample, incoming: &FrameSample) -> (bool, String) {
-        // Signal 1: Clear ROI page-number change (highest confidence).
+        // Signal 1: Clear ROI page-number change (highest confidence across any board style).
         if let (Some(p_old), Some(p_new)) = (current.roi_page_number, incoming.roi_page_number) {
             if p_old != p_new {
                 return (true, format!("roi_page_number:{p_old}->{p_new}"));
             }
         }
 
-        // Signal 2: Major board background color shift (e.g., white slide -> dark board).
+        // Signal 2: Major board/webinar background polarity or color shift.
         let bg_diff = color_distance_rgb(current.base_bg_rgb, incoming.base_bg_rgb);
         if bg_diff >= self.config.background_diff_threshold {
             return (true, format!("background_shift:{bg_diff:.2}"));
         }
 
-        // Signal 3: Perceptual dHash jump (structural layout change, not just ink added).
-        let dist = hamming_distance(current.dhash, incoming.dhash);
-        if dist >= self.config.flip_hash_threshold {
-            // Guard against gradual handwriting additions on the same board:
-            // if background color is identical and ink only grew slightly, require a larger dHash jump.
-            let ink_delta = incoming.ink_ratio - current.ink_ratio;
-            if bg_diff < 0.04 && ink_delta > 0.0 && ink_delta < 0.06 && dist < self.config.flip_hash_threshold + 6 {
+        // Signal 3: Spatial 6x4 tile check + polarity-invariant dHash.
+        // Rejects localized teacher walking across the board, hand writing, or a webcam PiP corner.
+        let tile_frac = changed_tile_fraction(&current.tile_grid, &incoming.tile_grid);
+        let luma_dist = hamming_distance(current.dhash, incoming.dhash);
+        let edge_dist = hamming_distance(current.edge_dhash, incoming.edge_dhash);
+        let combined_dist = luma_dist.max(edge_dist);
+
+        if combined_dist >= self.config.flip_hash_threshold {
+            if tile_frac > 0.0
+                && tile_frac < self.config.min_changed_tile_fraction
+                && combined_dist < self.config.flip_hash_threshold + 12
+            {
                 return (false, String::new());
             }
-            return (true, format!("dhash_jump:{dist}"));
+
+            let ink_delta = (incoming.ink_ratio - current.ink_ratio).abs();
+            if bg_diff < 0.04
+                && ink_delta < 0.06
+                && tile_frac < self.config.min_changed_tile_fraction
+                && combined_dist < self.config.flip_hash_threshold + 8
+            {
+                return (false, String::new());
+            }
+
+            return (
+                true,
+                format!("layout_flip:dhash={combined_dist},tiles={:.0}%", tile_frac * 100.0),
+            );
         }
 
         (false, String::new())
@@ -548,6 +662,8 @@ pub fn analyze_session_dir(
     let mut mark_cursor = 0usize;
     let max_width = config.max_output_width;
     let roi = config.page_number_roi;
+    let prune_enabled = config.prune_redundant_frames;
+    let safety_radius = config.safety_frames_radius;
 
     let mut engine = PageDetectorEngine::new(config);
     let total_frames = frame_paths.len();
@@ -557,7 +673,9 @@ pub fn analyze_session_dir(
             .map_err(|e| format!("Failed decoding frame '{}': {e}", fpath.display()))?;
         let elapsed_ms = parse_elapsed_ms_from_filename(fpath, idx);
         let dhash = compute_dhash(&img);
+        let edge_dhash = compute_polarity_invariant_dhash(&img);
         let (base_bg_rgb, ink_ratio) = estimate_board_bg_and_ink(&img);
+        let tile_grid = compute_spatial_tile_grid(&img, base_bg_rgb);
         let roi_page_number = read_page_number(&img, roi).map(|(num, _)| num);
 
         let mut force_manual = false;
@@ -571,6 +689,8 @@ pub fn analyze_session_dir(
                 elapsed_ms,
                 source_path: fpath.clone(),
                 dhash,
+                edge_dhash,
+                tile_grid,
                 base_bg_rgb,
                 ink_ratio,
                 roi_page_number,
@@ -595,6 +715,28 @@ pub fn analyze_session_dir(
         }
     }
 
+    // Rolling ±5 safety frame pruning: keep only best frame +/- safety_radius per page
+    let mut frames_pruned = 0usize;
+    if prune_enabled && frame_paths.len() > (safety_radius * 2 + 1) {
+        let mut keep_indices = std::collections::HashSet::new();
+        for best_path in best_frames.values() {
+            if let Some(pos) = frame_paths.iter().position(|p| p == best_path) {
+                let start = pos.saturating_sub(safety_radius);
+                let end = (pos + safety_radius).min(frame_paths.len() - 1);
+                for k in start..=end {
+                    keep_indices.insert(k);
+                }
+            }
+        }
+        // Always keep frame #0 for ROI calibration preview
+        keep_indices.insert(0);
+        for (idx, fpath) in frame_paths.iter().enumerate() {
+            if !keep_indices.contains(&idx) && std::fs::remove_file(fpath).is_ok() {
+                frames_pruned += 1;
+            }
+        }
+    }
+
     let timeline = PageTimeline {
         schema_version: "1.0".to_string(),
         session_dir: session_dir.to_string_lossy().to_string(),
@@ -602,6 +744,7 @@ pub fn analyze_session_dir(
         debounced_accidental_flips: debounced,
         revisit_merges: merges,
         manual_splits_applied: manual_splits,
+        frames_pruned,
         pages,
         spans,
     };
@@ -623,10 +766,42 @@ mod tests {
             elapsed_ms: t_sec * 1000,
             source_path: PathBuf::from(format!("frames/f_{t_sec:06}.png")),
             dhash,
+            edge_dhash: dhash,
+            tile_grid: [0u8; 24],
             base_bg_rgb: bg,
             ink_ratio: ink,
             roi_page_number: roi_num,
         }
+    }
+
+    #[test]
+    fn ignores_localized_teacher_movement_on_whiteboard_and_blackboard() {
+        let cfg = PageDetectorConfig {
+            debounce_seconds: 1,
+            ..Default::default()
+        };
+        let mut eng = PageDetectorEngine::new(cfg);
+
+        let base_tiles = [10u8; 24];
+        let mut teacher_walking_tiles = base_tiles;
+        teacher_walking_tiles[2] = 95;
+        teacher_walking_tiles[8] = 110;
+        teacher_walking_tiles[14] = 100;
+        teacher_walking_tiles[20] = 88;
+
+        for t in 0..=2 {
+            let mut s = mk_sample(t, 0x00FF_00FF_00FF_00FF, [248, 248, 245], 0.12, None);
+            s.tile_grid = base_tiles;
+            eng.push_frame(s, false);
+        }
+        for t in 3..=6 {
+            let mut s = mk_sample(t, 0x00FF_00FF_FFFF_00FF, [248, 248, 245], 0.16, None);
+            s.tile_grid = teacher_walking_tiles;
+            eng.push_frame(s, false);
+        }
+
+        let (pages, _, _) = eng.finish();
+        assert_eq!(pages.len(), 1, "Localized teacher motion/handwriting must NOT trigger a page flip");
     }
 
     #[test]

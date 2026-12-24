@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """Idempotently patches Tauri v2's generated Android project (`src-tauri/gen/android`)
-with Phase 2 OS-level lecture capture support (Android 10+ / API 29+):
+with OS-level lecture capture + draggable Floating Control Bubble support (Android 10+ / API 29+):
 
-1. Injects required permissions & Foreground Service declaration into `AndroidManifest.xml`.
+1. Injects required permissions (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PROJECTION`,
+   `RECORD_AUDIO`, `POST_NOTIFICATIONS`, `SYSTEM_ALERT_WINDOW`) and Foreground Service into `AndroidManifest.xml`.
 2. Renders `scripts/templates/AutoNotesCaptureService.kt.tpl` into the Android package.
-3. Wires `MediaProjectionManager.createScreenCaptureIntent()` launcher into `MainActivity.kt`.
-
-Usage:
-    python3 scripts/patch_android_capture.py [--android-dir src-tauri/gen/android]
+3. Wires serialized runtime permission flow (Notifications + Audio -> MediaProjection consent)
+   and Android overlay-settings launcher into `MainActivity.kt`.
 """
 
 from __future__ import annotations
@@ -34,6 +33,9 @@ PERMISSIONS_XML = (
     '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />\n'
     '    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n'
     '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n'
+    '    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />\n'
+    '    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n'
+    '    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />\n'
 )
 
 SERVICE_XML = (
@@ -52,9 +54,10 @@ MAIN_ACTIVITY_IMPORTS = [
     "import android.content.Intent",
     "import android.content.pm.PackageManager",
     "import android.media.projection.MediaProjectionManager",
+    "import android.net.Uri",
     "import android.os.Build",
+    "import android.provider.Settings",
     "import androidx.activity.result.contract.ActivityResultContracts",
-    "import androidx.core.app.ActivityCompat",
     "import androidx.core.content.ContextCompat",
     "import java.io.File",
     "import org.json.JSONObject",
@@ -65,6 +68,11 @@ MAIN_ACTIVITY_CAPTURE_BLOCK = (
     "  private var pendingCaptureSessionDir: String? = null\n"
     "  private var pendingCaptureChunkSeconds: Int = 15\n"
     "  private var captureWatcherRunning = false\n\n"
+    "  private val runtimePermsLauncher = registerForActivityResult(\n"
+    "    ActivityResultContracts.RequestMultiplePermissions()\n"
+    "  ) { _ ->\n"
+    "    launchMediaProjectionConsent()\n"
+    "  }\n\n"
     "  private val mediaProjectionLauncher = registerForActivityResult(\n"
     "    ActivityResultContracts.StartActivityForResult()\n"
     "  ) { result ->\n"
@@ -81,16 +89,47 @@ MAIN_ACTIVITY_CAPTURE_BLOCK = (
     "      } else {\n"
     "        startService(svcIntent)\n"
     "      }\n"
+    "    } else {\n"
+    '      writeCaptureError("Screen capture permission was cancelled or denied by Android.")\n'
     "    }\n"
+    "  }\n\n"
+    "  private fun writeCaptureError(msg: String) {\n"
+    "    try {\n"
+    "      val obj = JSONObject().apply {\n"
+    '        put("active", false)\n'
+    '        put("frames_saved", 0)\n'
+    '        put("audio_chunks_saved", 0)\n'
+    '        put("last_error", msg)\n'
+    "      }\n"
+    '      File(cacheDir, "capture_status.json").writeText(obj.toString())\n'
+    "    } catch (_: Exception) {}\n"
+    "  }\n\n"
+    "  private fun openOverlayPermissionSettings() {\n"
+    "    try {\n"
+    "      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {\n"
+    '        val i = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))\n'
+    "        startActivity(i)\n"
+    "      }\n"
+    "    } catch (_: Exception) {}\n"
     "  }\n\n"
     "  private fun startCaptureControlWatcher() {\n"
     "    if (captureWatcherRunning) return\n"
     "    captureWatcherRunning = true\n"
     '    val controlFile = File(cacheDir, "capture_control.json")\n'
+    '    val overlayReqFile = File(cacheDir, "overlay_request.txt")\n'
     "    Thread({\n"
     "      var lastStartedDir: String? = null\n"
+    "      var lastOverlayReq: String? = null\n"
     "      while (captureWatcherRunning) {\n"
     "        try {\n"
+    "          if (overlayReqFile.isFile) {\n"
+    "            val tok = overlayReqFile.readText().trim()\n"
+    "            if (tok.isNotEmpty() && tok != lastOverlayReq) {\n"
+    "              lastOverlayReq = tok\n"
+    "              overlayReqFile.delete()\n"
+    "              runOnUiThread { openOverlayPermissionSettings() }\n"
+    "            }\n"
+    "          }\n"
     "          if (controlFile.isFile) {\n"
     "            val obj = JSONObject(controlFile.readText())\n"
     '            if (obj.optString("command") == "start") {\n'
@@ -105,7 +144,7 @@ MAIN_ACTIVITY_CAPTURE_BLOCK = (
     "          }\n"
     "        } catch (_: Exception) {\n"
     "        }\n"
-    "        Thread.sleep(400L)\n"
+    "        Thread.sleep(350L)\n"
     "      }\n"
     '    }, "autonotes-activity-watch").start()\n'
     "  }\n\n"
@@ -120,10 +159,18 @@ MAIN_ACTIVITY_CAPTURE_BLOCK = (
     "      needed.add(Manifest.permission.POST_NOTIFICATIONS)\n"
     "    }\n"
     "    if (needed.isNotEmpty()) {\n"
-    "      ActivityCompat.requestPermissions(this, needed.toTypedArray(), 4103)\n"
+    "      runtimePermsLauncher.launch(needed.toTypedArray())\n"
+    "    } else {\n"
+    "      launchMediaProjectionConsent()\n"
     "    }\n"
-    "    val mgr = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager\n"
-    "    mediaProjectionLauncher.launch(mgr.createScreenCaptureIntent())\n"
+    "  }\n\n"
+    "  private fun launchMediaProjectionConsent() {\n"
+    "    try {\n"
+    "      val mgr = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager\n"
+    "      mediaProjectionLauncher.launch(mgr.createScreenCaptureIntent())\n"
+    "    } catch (e: Exception) {\n"
+    '      writeCaptureError("Failed launching screen capture dialog: ${e.message}")\n'
+    "    }\n"
     "  }\n"
 )
 
@@ -149,7 +196,7 @@ def patch_manifest(manifest_path: Path) -> bool:
     if changed:
         ET.fromstring(raw)
         manifest_path.write_text(raw, encoding="utf-8", newline="\n")
-        print(f"[ok] Patched AndroidManifest.xml with capture service: {manifest_path}")
+        print(f"[ok] Patched AndroidManifest.xml with capture service & overlay perm: {manifest_path}")
     else:
         print(f"[skip] Capture service already in manifest: {manifest_path}")
     return changed
@@ -204,12 +251,12 @@ def patch_main_activity_and_write_service(kt_path: Path) -> bool:
 
     updated = merged[:last_brace] + MAIN_ACTIVITY_CAPTURE_BLOCK + "}\n"
     kt_path.write_text(updated, encoding="utf-8", newline="\n")
-    print(f"[ok] Patched MainActivity.kt with MediaProjection launcher: {kt_path}")
+    print(f"[ok] Patched MainActivity.kt with serialized permissions, MediaProjection & Overlay launcher: {kt_path}")
     return True
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Patch Tauri v2 Android project with Phase 2 capture service.")
+    parser = argparse.ArgumentParser(description="Patch Tauri v2 Android project with OS capture & floating bubble.")
     parser.add_argument("--android-dir", type=Path, default=Path("src-tauri/gen/android"))
     args = parser.parse_args()
 

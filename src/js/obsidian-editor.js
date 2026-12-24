@@ -187,6 +187,18 @@ export async function initObsidianStudioUi(showBanner) {
     $("obs-preview").innerHTML = renderObsidianMarkdown(editor.value);
   });
 
+  $("obs-download-md-btn")?.addEventListener("click", () => {
+    const slug = ($("obs-slug-input")?.value || "note").trim();
+    const blob = new Blob([editor.value || ""], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${slug}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showBanner(`Downloaded ${slug}.md.`, "ok");
+  });
+
   $("obs-save-btn")?.addEventListener("click", async () => {
     const slug = $("obs-slug-input").value.trim() || "untitled-note";
     try {

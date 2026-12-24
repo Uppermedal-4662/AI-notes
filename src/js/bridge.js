@@ -30,7 +30,14 @@ export function isTauriRuntime() {
   return Boolean(window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === "function");
 }
 
+export function isAndroidRuntime() {
+  return /android/i.test(navigator.userAgent || "");
+}
+
 export function hasNativeOpenDialog() {
+  // On Android, native dialog returns content:// URIs that Rust File::open cannot read directly;
+  // use WebView <input type="file"> instead so Android ContentResolver streams the bytes cleanly.
+  if (isAndroidRuntime()) return false;
   return Boolean(isTauriRuntime() && window.__TAURI__.dialog && typeof window.__TAURI__.dialog.open === "function");
 }
 
@@ -44,7 +51,7 @@ export async function getAppInfo() {
   if (isTauriRuntime()) return invoke("get_app_info");
   return {
     name: "AutoNotes",
-    version: "0.7.0",
+    version: "1.2.0",
     os: navigator.platform || "browser",
     arch: "webview",
     snote_schema_version: "1.0",
@@ -533,4 +540,311 @@ export async function recordSearchFeedback(request) {
     new_query_boost: w.query_boosts[qKey][request.doc_key],
     total_feedback_events: w.total_feedback_events,
   };
+}
+
+
+// --- v1.1.0 Library Import, Demo Loader, Floating HUD & Android Overlay Bridges ---
+
+export function registerInMemorySnoteEntries(byNameMap) {
+  browserActiveEntries = byNameMap;
+}
+
+export async function saveImportedSnoteFile(file) {
+  if (!isTauriRuntime()) {
+    return openSnoteFromFileObject(file);
+  }
+  const buf = await file.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  const b64 = btoa(binary);
+  browserActiveEntries = null;
+  return invoke("save_imported_snote_bytes", {
+    fileName: file.name || "imported.snote",
+    base64Data: b64,
+  });
+}
+
+export async function listLibrarySnotes() {
+  if (isTauriRuntime()) {
+    return invoke("list_library_snotes");
+  }
+  return [];
+}
+
+export async function openFloatingHud() {
+  if (isTauriRuntime() && !isAndroidRuntime()) {
+    return invoke("open_floating_hud");
+  }
+  return false;
+}
+
+export async function closeFloatingHud() {
+  if (isTauriRuntime() && !isAndroidRuntime()) {
+    return invoke("close_floating_hud");
+  }
+}
+
+export async function requestAndroidOverlayPermission() {
+  if (isTauriRuntime() && isAndroidRuntime()) {
+    return invoke("request_android_overlay_permission");
+  }
+  return false;
+}
+
+// --- Obsidian Markdown Vault & Global Knowledge Graph Bridges ---
+
+const BROWSER_VAULT_KEY = "autonotes.obsidian_vault.preview.v1";
+
+function loadBrowserVault() {
+  try {
+    const raw = localStorage.getItem(BROWSER_VAULT_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveBrowserVault(map) {
+  localStorage.setItem(BROWSER_VAULT_KEY, JSON.stringify(map));
+}
+
+function slugifyMd(s) {
+  return String(s || "untitled-note")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "") || "untitled-note";
+}
+
+function extractMdLinks(md) {
+  const text = String(md || "");
+  const out = new Set();
+  let pos = 0;
+  while (pos < text.length) {
+    const start = text.indexOf("[[", pos);
+    if (start === -1) break;
+    const end = text.indexOf("]]", start + 2);
+    if (end === -1) break;
+    const inner = text.slice(start + 2, end);
+    const target = inner.split("|")[0].split("#")[0].trim();
+    if (target && !target.includes("\n")) {
+      out.add(target);
+    }
+    pos = end + 2;
+  }
+  return [...out];
+}
+
+function extractMdTags(md) {
+  const out = new Set();
+  const re = new RegExp("(?:^|\\s)#([a-zA-Z][a-zA-Z0-9_/-]+)", "g");
+  for (const m of String(md || "").matchAll(re)) {
+    out.add(m[1].toLowerCase());
+  }
+  return [...out];
+}
+
+function extractMdTitle(slug, md) {
+  const m = String(md || "").match(/^#\s+(.+)$/m);
+  return m ? m[1].trim() : slug.replaceAll("-", " ");
+}
+
+export async function listObsidianVaultNotes() {
+  if (isTauriRuntime()) {
+    return invoke("list_obsidian_vault_notes");
+  }
+  const map = loadBrowserVault();
+  return Object.entries(map).map(([slug, content]) => ({
+    slug,
+    title: extractMdTitle(slug, content),
+    file_path: `(preview)/vault/${slug}.md`,
+    tags: extractMdTags(content),
+    wikilinks: extractMdLinks(content),
+    size_bytes: String(content).length,
+  }));
+}
+
+export async function readObsidianVaultNote(slugOrTitle) {
+  if (isTauriRuntime()) {
+    return invoke("read_obsidian_vault_note", { slug: slugOrTitle });
+  }
+  const slug = slugifyMd(slugOrTitle);
+  const map = loadBrowserVault();
+  if (!(slug in map)) throw new Error(`Note '${slug}.md' not found in preview vault.`);
+  const content = map[slug];
+  const title = extractMdTitle(slug, content);
+  const backlinks = Object.entries(map)
+    .filter(([otherSlug, otherContent]) => {
+      if (otherSlug === slug) return false;
+      return extractMdLinks(otherContent).some(
+        (wl) => slugifyMd(wl) === slug || wl.toLowerCase() === title.toLowerCase()
+      );
+    })
+    .map(([otherSlug]) => otherSlug);
+
+  return {
+    slug,
+    title,
+    file_path: `(preview)/vault/${slug}.md`,
+    content,
+    tags: extractMdTags(content),
+    wikilinks: extractMdLinks(content),
+    backlinks,
+  };
+}
+
+export async function saveObsidianVaultNote(slugOrTitle, content) {
+  if (isTauriRuntime()) {
+    return invoke("save_obsidian_vault_note", { slug: slugOrTitle, content });
+  }
+  const slug = slugifyMd(slugOrTitle);
+  const map = loadBrowserVault();
+  map[slug] = content;
+  saveBrowserVault(map);
+  return readObsidianVaultNote(slug);
+}
+
+export async function buildGlobalKnowledgeGraph() {
+  if (isTauriRuntime()) {
+    return invoke("build_global_knowledge_graph");
+  }
+  const nodes = new Map();
+  const edges = [];
+  const addNode = (id, label, kind, group) => {
+    if (nodes.has(id)) {
+      nodes.get(id).weight += 1;
+    } else {
+      nodes.set(id, { id, label, kind, group, weight: 1 });
+    }
+  };
+
+  for (const l of browserVaultLines) {
+    const nid = `snote:${l.note_id}`;
+    addNode(nid, l.display_title, "snote", l.subject || "Notes");
+    if (l.subject) {
+      const sid = `subject:${slugifyMd(l.subject)}`;
+      addNode(sid, l.subject, "subject", l.subject);
+      edges.push({ source: nid, target: sid, relation: "in_subject" });
+    }
+    for (const tag of (l.tags || []).slice(0, 8)) {
+      const tid = `tag:${tag}`;
+      addNode(tid, `#${tag}`, "tag", "Tags");
+      edges.push({ source: nid, target: tid, relation: "has_tag" });
+    }
+  }
+
+  for (const n of await listObsidianVaultNotes()) {
+    const mid = `md:${n.slug}`;
+    addNode(mid, n.title, "markdown", "Vault");
+    for (const wl of n.wikilinks) {
+      const tid = `md:${slugifyMd(wl)}`;
+      addNode(tid, wl, "markdown", "Vault");
+      edges.push({ source: mid, target: tid, relation: "wikilink" });
+    }
+    for (const tag of n.tags) {
+      const tid = `tag:${tag}`;
+      addNode(tid, `#${tag}`, "tag", "Tags");
+      edges.push({ source: mid, target: tid, relation: "has_tag" });
+    }
+  }
+
+  return {
+    schema_version: "1.0",
+    scope: "global",
+    nodes: [...nodes.values()],
+    edges,
+  };
+}
+
+
+// --- v1.2.0 Session Picker, Rolling Cleanup, Backup/Restore & Cloud Sync Bridges ---
+
+export async function listCaptureSessions() {
+  if (isTauriRuntime()) {
+    return invoke("list_capture_sessions");
+  }
+  return [];
+}
+
+export async function pickSessionJsonNative() {
+  if (!hasNativeOpenDialog()) return null;
+  const selected = await window.__TAURI__.dialog.open({
+    multiple: false,
+    directory: false,
+    title: "Select Capture Session (session.json)",
+    filters: [{ name: "Session Manifest", extensions: ["json"] }],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function resolveSessionFromJson(jsonPath) {
+  if (isTauriRuntime()) {
+    return invoke("resolve_session_from_json", { jsonPath });
+  }
+  return null;
+}
+
+export async function deleteAudioChunks(wavPaths) {
+  if (isTauriRuntime() && Array.isArray(wavPaths) && wavPaths.length > 0) {
+    return invoke("delete_audio_chunks", { wavPaths });
+  }
+  return 0;
+}
+
+export async function cleanupSessionTemp(sessionDir, deleteFrames = true, deleteAudio = true) {
+  if (isTauriRuntime() && sessionDir) {
+    return invoke("cleanup_session_temp", { sessionDir, deleteFrames, deleteAudio });
+  }
+  return 0;
+}
+
+export async function exportFullBackupZip(settingsSnapshotJson = null) {
+  if (isTauriRuntime()) {
+    return invoke("export_full_backup_zip", { settingsSnapshotJson });
+  }
+  const blob = new Blob([settingsSnapshotJson || "{}"], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `AutoNotes-Settings-Backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  return {
+    backup_path: "(browser download)",
+    file_name: a.download,
+    size_bytes: (settingsSnapshotJson || "{}").length,
+    files_included: 1,
+  };
+}
+
+export async function restoreFullBackupFile(file) {
+  if (!isTauriRuntime()) {
+    const txt = await file.text();
+    return { files_restored: 1, settings_snapshot_json: txt };
+  }
+  const buf = await file.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return invoke("restore_full_backup_base64", { base64Data: btoa(binary) });
+}
+
+export async function exportSingleFileToExports(sourcePath, preferredName = null) {
+  if (isTauriRuntime() && sourcePath) {
+    return invoke("export_single_file_to_exports", { sourcePath, preferredName });
+  }
+  return null;
+}
+
+export async function readFileBase64(filePath) {
+  if (isTauriRuntime() && filePath) {
+    return invoke("read_file_base64", { filePath });
+  }
+  return null;
 }

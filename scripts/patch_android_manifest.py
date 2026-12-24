@@ -63,11 +63,14 @@ KOTLIN_IMPORTS = [
     "import android.provider.OpenableColumns",
     "import java.io.File",
     "import java.io.FileOutputStream",
+    "import androidx.core.view.ViewCompat",
+    "import androidx.core.view.WindowInsetsCompat",
 ]
 
 ON_CREATE_BLOCK = (
     "  override fun onCreate(savedInstanceState: Bundle?) {\n"
     "    super.onCreate(savedInstanceState)\n"
+    "    applySafeSystemBarInsets()\n"
     "    handleIncomingSnoteIntent(intent)\n"
     "  }\n\n"
 )
@@ -82,6 +85,17 @@ ON_NEW_INTENT_BLOCK = (
 
 HELPER_BLOCK = (
     f"  {KT_MARKER}\n"
+    "  private fun applySafeSystemBarInsets() {\n"
+    "    try {\n"
+    "      val root = findViewById<android.view.View>(android.R.id.content) ?: return\n"
+    "      ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->\n"
+    "        val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())\n"
+    "        v.setPadding(bars.left, bars.top, bars.right, bars.bottom)\n"
+    "        insets\n"
+    "      }\n"
+    "      ViewCompat.requestApplyInsets(root)\n"
+    "    } catch (_: Exception) {}\n"
+    "  }\n\n"
     "  private fun handleIncomingSnoteIntent(incoming: Intent?) {\n"
     "    if (incoming?.action != Intent.ACTION_VIEW) return\n"
     "    val uri: Uri = incoming.data ?: return\n"
@@ -153,7 +167,7 @@ def patch_main_activity(kt_path: Path) -> bool:
     if re.search(r"override\s+fun\s+onCreate\s*\(", merged):
         merged, count = re.subn(
             r"(super\.onCreate\s*\(\s*savedInstanceState\s*\))",
-            r"\1\n    handleIncomingSnoteIntent(intent)",
+            r"\1\n    applySafeSystemBarInsets()\n    handleIncomingSnoteIntent(intent)",
             merged,
             count=1,
         )

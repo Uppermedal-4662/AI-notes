@@ -1,6 +1,5 @@
 /**
- * AutoNotes Phase 1 UI Controller.
- * Zero-framework ES module driving Library, .snote Inspector, Build Status, and local Settings.
+ * AutoNotes v1.1.0 Main UI Controller.
  */
 
 import {
@@ -8,25 +7,37 @@ import {
   getPendingOpenPaths,
   getWorkspaceDirs,
   hasNativeOpenDialog,
+  isAndroidRuntime,
   isTauriRuntime,
+  listLibrarySnotes,
   openSnoteByPath,
   openSnoteFromFileObject,
   pickSnotePathNative,
   readSnoteImageDataUrl,
   readSnoteTextEntry,
+  exportFullBackupZip,
+  exportSingleFileToExports,
+  restoreFullBackupFile,
+  saveImportedSnoteFile,
 } from "./bridge.js";
 import { formatBytes, formatDisplayTitle, formatDuration } from "./snote-schema.js";
 import { initCaptureUi } from "./capture-ui.js";
 import { initDetectorUi } from "./detector-ui.js";
-import { initSubtitlesUi } from "./subtitle-player.js";
+import { initSubtitleDownloadButton, initSubtitlesUi } from "./subtitle-player.js";
 import { initPipelineUi } from "./pipeline-ui.js";
 import { initNoteReaderUi, renderNoteInReader } from "./note-viewer.js";
-import { initThemeStudio } from "./theme-studio.js";
+import { initThemeStudio, toggleQuickLightDark } from "./theme-studio.js";
 import { initSearchUi, notifySearchOfOpenedNote } from "./search-ui.js";
+import { initAiRouterUi } from "./ai-router-ui.js";
+import { initObsidianStudioUi, setActiveSnoteForObsidianExport } from "./obsidian-editor.js";
+import { initGraphViewUi, setActiveSnoteForGraph } from "./graph-view.js";
+import { initTutorialUi, loadBuiltInDemoNote } from "./tutorial.js";
+import { initSessionPickers } from "./session-picker.js";
+import { initCloudSyncUi } from "./cloud-sync.js";
 
 const SETTINGS_KEY = "autonotes.settings.v1";
 const RECENT_KEY = "autonotes.recent.v1";
-const THEME_KEY = "autonotes.theme.v1";
+const DEV_MODE_KEY = "autonotes.dev_mode.v1";
 
 const DEFAULT_SETTINGS = {
   batch_name: "",
@@ -38,28 +49,18 @@ const DEFAULT_SETTINGS = {
   openrouter_url: "https://openrouter.ai/api/v1",
 };
 
-const ROADMAP = [
-  { phase: "Phase 1", title: "Repo Skeleton, Tauri 2 Config, .snote File Associations, Schemas & GitHub Actions CI/CD", status: "Done" },
-  { phase: "Phase 2", title: "OS-Level Capture Engine (Windows Graphics Capture + WASAPI loopback; Android MediaProjection + AudioPlaybackCapture; independent audio/video pause)", status: "Done" },
-  { phase: "Phase 3", title: "Intelligent Page-Change Detector (base color diff, page-number ROI OCR, perceptual hash swap-back, rolling 10s buffer + WebP compression)", status: "Done" },
-  { phase: "Phase 4", title: "Hinglish STT, Multi-Speaker & [Overlap] Diarization + Standalone Subtitle Player (Live + Recorded Auto-Sync)", status: "Done" },
-  { phase: "Phase 5", title: "Post-Class & 10-15 Min Checkpoint AI Pipeline (Source-Locked Smart + Personal .snote Builder, Study Dictionary, Fallback PDF)", status: "Done" },
-  { phase: "Phase 6", title: "Full Interactive Note Viewer (KaTeX/Offline Math, Manim-style Diagrams, Click-to-Define, Bounding Boxes & Theme Studio)", status: "Done" },
-  { phase: "Phase 7", title: "3-Layer Hybrid Search & RAG (BM25 + Factual Line-Level Multi-Tags + Local 128-dim Vector + Fuzzy/RRF + Offline/Cloud Learning Split)", status: "Done" },
-  { phase: "Phase 8", title: "Local + Global Obsidian-Style Knowledge Graphs, Packaging Polish, F-Droid Audit & Final Release", status: "Planned" },
-];
-
 const VIEW_HEADERS = {
   library: ["Library & .snote Loader", "Open any Smart or Personal .snote package directly offline."],
-  capture: ["Live Capture", "OS-level screen & playback audio capture with independent pause controls."],
-  detector: ["Page Detector", "Local board color diff, ROI page-number reading, swap-back merging & WebP compression."],
+  capture: ["Live Capture", "OS-level screen & playback audio capture with floating controls."],
+  detector: ["Page Detector", "Smart white/blackboard & webinar page-flip detection with teacher-motion filtering."],
   subtitles: ["Subtitles & STT", "Hinglish STT, local speaker/[Overlap] diarization & Live/Recorded Auto-Sync player."],
-  builder: ["AI Note Builder", "Source-locked Smart & Personal .snote generator, 10–15 min checkpoints & Study Dictionary."],
+  builder: ["AI Note Builder", "Multi-provider AI router (per-task, per-subject & per-batch) and .snote generator."],
   reader: ["Note Reader", "Interactive Smart & Personal notes with math, bounding boxes, diagrams & click-to-define."],
   search: ["Hybrid Search & RAG", "Offline BM25 + Factual Multi-Tags + Local Vector + Auto-Learning across 100s of .snote files."],
-  inspector: ["Package Inspector", "Inspect metadata, validation checks, board images, and raw JSON/SRT payloads."],
-  phases: ["Build Status", "Repository state across all 8 build phases."],
-  settings: ["Settings", "Local preferences stored strictly on this device (no API keys committed)."],
+  obsidian: ["Obsidian Studio", "Built-in Markdown editor with [[wikilinks]], backlinks, callouts, math & .snote conversion."],
+  graph: ["Knowledge Graph", "Interactive Local (single .snote) & Global (all .snote + vault) concept graph."],
+  inspector: ["Package Inspector", "Developer view for metadata, validation checks, board images, and raw payloads."],
+  settings: ["Settings", "Theme Studio, Developer Mode, Tutorial replay, and local preferences."],
 };
 
 let activePackage = null;
@@ -69,6 +70,7 @@ const $ = (id) => document.getElementById(id);
 
 function showBanner(message, level = "ok") {
   const banner = $("status-banner");
+  if (!banner) return;
   banner.textContent = message;
   banner.className = `banner is-${level}`;
   banner.hidden = false;
@@ -76,6 +78,7 @@ function showBanner(message, level = "ok") {
 
 function clearBanner() {
   const banner = $("status-banner");
+  if (!banner) return;
   banner.hidden = true;
   banner.textContent = "";
 }
@@ -88,7 +91,25 @@ function escapeHtml(text) {
     .replaceAll('"', "&quot;");
 }
 
+function isDevModeEnabled() {
+  return localStorage.getItem(DEV_MODE_KEY) === "true";
+}
+
+function applyDevMode(enabled) {
+  const flag = Boolean(enabled);
+  localStorage.setItem(DEV_MODE_KEY, flag ? "true" : "false");
+  document.documentElement.setAttribute("data-dev-mode", flag ? "true" : "false");
+  const toggle = $("set-dev-mode");
+  if (toggle) toggle.checked = flag;
+  if (!flag && $("view-inspector")?.classList.contains("is-active")) {
+    switchView("library");
+  }
+}
+
 function switchView(viewName) {
+  if (viewName === "inspector" && !isDevModeEnabled()) {
+    viewName = "library";
+  }
   document.querySelectorAll(".nav-btn").forEach((btn) => {
     btn.classList.toggle("is-active", btn.dataset.view === viewName);
   });
@@ -100,13 +121,6 @@ function switchView(viewName) {
     $("view-title").textContent = header[0];
     $("view-subtitle").textContent = header[1];
   }
-}
-
-function applyTheme(theme) {
-  const next = theme === "light" ? "light" : "dark";
-  document.documentElement.setAttribute("data-theme", next);
-  localStorage.setItem(THEME_KEY, next);
-  $("theme-toggle").textContent = next === "dark" ? "Switch to Light" : "Switch to Dark";
 }
 
 function loadSettings() {
@@ -153,57 +167,91 @@ function recordRecent(preview) {
   renderRecent();
 }
 
-function renderRecent() {
-  const container = $("recent-list");
-  const list = loadRecent();
-  if (list.length === 0) {
-    container.innerHTML = `<p class="muted">No .snote files opened yet. Run <code>python3 tools/make_sample_snote.py --out-dir sample_output</code> to create test archives.</p>`;
+function makeNoteListRow(item, onOpen) {
+  const row = document.createElement("div");
+  row.className = "recent-item is-clickable";
+  row.tabIndex = 0;
+
+  const meta = document.createElement("div");
+  meta.className = "recent-meta";
+  meta.innerHTML = `<strong>${escapeHtml(item.display_title)}</strong><span>${escapeHtml(String(item.mode || "smart").toUpperCase())} · ${escapeHtml(item.class_date || "")} · ${formatBytes(item.size_bytes)} · ${escapeHtml(item.file_name)}</span>`;
+
+  const action = document.createElement("button");
+  action.className = "secondary-btn small";
+  action.type = "button";
+  action.textContent = "Open";
+
+  const trigger = async (e) => {
+    if (e) e.stopPropagation();
+    await onOpen(item);
+  };
+  row.addEventListener("click", trigger);
+  action.addEventListener("click", trigger);
+  row.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      trigger();
+    }
+  });
+
+  row.append(meta, action);
+  return row;
+}
+
+async function openSavedOrRecentItem(item) {
+  if (item.file_path === "builtin_demo_optics.snote") {
+    await loadBuiltInDemoNote(renderPackagePreview, showBanner);
     return;
   }
+  const hasRealPath = Boolean(
+    item.file_path &&
+      (item.file_path.startsWith("/") || /^[A-Za-z]:[\\/]/.test(item.file_path))
+  );
+  if (isTauriRuntime() && hasRealPath) {
+    await handleOpenNativePath(item.file_path);
+  } else {
+    showBanner(`Select '${item.file_name}' to reload it into the Reader.`, "warn");
+    $("browser-file-input").click();
+  }
+}
 
+async function renderLibraryList() {
+  const container = $("library-list");
+  if (!container) return;
+  try {
+    const items = await listLibrarySnotes();
+    if (!items || items.length === 0) {
+      container.innerHTML = `<p class="muted small">No saved notes in your local Library yet. Open any <code>.snote</code> file (it saves automatically) or build one in Builder.</p>`;
+      return;
+    }
+    container.innerHTML = "";
+    for (const item of items) {
+      container.appendChild(makeNoteListRow(item, openSavedOrRecentItem));
+    }
+  } catch {
+    container.innerHTML = `<p class="muted small">Open a <code>.snote</code> file or try the Built-in Demo Note above.</p>`;
+  }
+}
+
+function renderRecent() {
+  const container = $("recent-list");
+  if (!container) return;
+  const list = loadRecent();
+  if (list.length === 0) {
+    container.innerHTML = `<p class="muted small">No .snote files opened yet. Tap <strong>Try Built-in Demo Note</strong> above or open your own.</p>`;
+    return;
+  }
   container.innerHTML = "";
   for (const item of list) {
-    const row = document.createElement("div");
-    row.className = "recent-item";
-
-    const meta = document.createElement("div");
-    meta.className = "recent-meta";
-    meta.innerHTML = `<strong>${escapeHtml(item.display_title)}</strong><span>${escapeHtml(item.mode.toUpperCase())} · ${escapeHtml(item.class_date)} · ${formatBytes(item.size_bytes)} · ${escapeHtml(item.file_name)}</span>`;
-
-    const action = document.createElement("button");
-    action.className = "secondary-btn";
-    action.type = "button";
-    action.textContent = isTauriRuntime() ? "Reopen" : "Pick Again";
-    action.addEventListener("click", async () => {
-      if (isTauriRuntime()) {
-        await handleOpenNativePath(item.file_path);
-      } else {
-        $("browser-file-input").click();
-      }
-    });
-
-    row.append(meta, action);
-    container.appendChild(row);
+    container.appendChild(makeNoteListRow(item, openSavedOrRecentItem));
   }
 }
 
 function renderKvList(el, pairs) {
+  if (!el) return;
   el.innerHTML = pairs
     .map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`)
     .join("");
-}
-
-function renderRoadmap() {
-  const list = $("roadmap-list");
-  list.innerHTML = ROADMAP.map((item, idx) => {
-    const done = item.status === "Done";
-    return `<li class="roadmap-item ${done ? "is-done" : ""}">
-      <div>
-        <strong>${escapeHtml(item.phase)}</strong> — ${escapeHtml(item.title)}
-      </div>
-      <span class="badge ${done ? "is-personal" : "badge-outline"}">${escapeHtml(item.status)}</span>
-    </li>`;
-  }).join("");
 }
 
 async function renderPayloadEntry(entryName) {
@@ -328,7 +376,6 @@ async function renderPackagePreview(preview) {
     groupsWrap.hidden = true;
   }
 
-  // Render board images from inside the archive
   const grid = $("pkg-images-grid");
   $("pkg-image-count").textContent = `${preview.page_images.length} image(s)`;
   grid.innerHTML = "";
@@ -353,7 +400,6 @@ async function renderPackagePreview(preview) {
     }
   }
 
-  // Render archive table
   $("pkg-entries-body").innerHTML = preview.entries
     .map(
       (e) =>
@@ -364,16 +410,29 @@ async function renderPackagePreview(preview) {
   recordRecent(preview);
   await renderPayloadEntry(activePayloadEntry);
   await renderNoteInReader(preview);
-  try { const idxRaw = await readSnoteTextEntry(preview.file_path, "search_index.json"); await notifySearchOfOpenedNote(preview, JSON.parse(idxRaw)); } catch { await notifySearchOfOpenedNote(preview, null); }
+  setActiveSnoteForObsidianExport(preview);
+  setActiveSnoteForGraph(preview);
+  try {
+    const idxRaw = await readSnoteTextEntry(preview.file_path, "search_index.json");
+    await notifySearchOfOpenedNote(preview, JSON.parse(idxRaw));
+  } catch {
+    await notifySearchOfOpenedNote(preview, null);
+  }
+  await renderLibraryList();
   switchView("reader");
 }
 
 async function handleOpenNativePath(filePath) {
+  if (String(filePath || "").startsWith("content://")) {
+    showBanner("Select the .snote file via the picker to import it cleanly into your Library.", "warn");
+    $("browser-file-input").click();
+    return;
+  }
   try {
     clearBanner();
     const preview = await openSnoteByPath(filePath);
     await renderPackagePreview(preview);
-    showBanner(`Loaded ${preview.file_name} (${preview.stats.total_entries} archive entries).`, preview.validation.is_valid ? "ok" : "warn");
+    showBanner(`Opened ${preview.file_name}.`, preview.validation.is_valid ? "ok" : "warn");
   } catch (err) {
     showBanner(`Failed to open .snote file: ${err.message || err}`, "err");
   }
@@ -383,9 +442,16 @@ async function handleOpenBrowserFile(file) {
   if (!file) return;
   try {
     clearBanner();
-    const preview = await openSnoteFromFileObject(file);
+    const preview = isTauriRuntime()
+      ? await saveImportedSnoteFile(file)
+      : await openSnoteFromFileObject(file);
     await renderPackagePreview(preview);
-    showBanner(`Loaded ${preview.file_name} in browser preview mode.`, preview.validation.is_valid ? "ok" : "warn");
+    showBanner(
+      isTauriRuntime()
+        ? `Imported & opened ${preview.file_name} (saved in your Library for 1-tap access).`
+        : `Loaded ${preview.file_name} in browser preview mode.`,
+      preview.validation.is_valid ? "ok" : "warn"
+    );
   } catch (err) {
     showBanner(`Failed to parse .snote archive: ${err.message || err}`, "err");
   }
@@ -398,7 +464,6 @@ async function triggerFileOpen() {
       await handleOpenNativePath(selected);
     }
   } else {
-    // Works in standalone Chrome AND as a safe fallback inside Tauri WebView.
     $("browser-file-input").click();
   }
 }
@@ -415,27 +480,120 @@ function wireEvents() {
     btn.addEventListener("click", () => switchView(btn.dataset.view));
   });
 
-  $("theme-toggle").addEventListener("click", () => {
-    const current = document.documentElement.getAttribute("data-theme") || "dark";
-    applyTheme(current === "dark" ? "light" : "dark");
+  $("theme-toggle")?.addEventListener("click", () => {
+    const next = toggleQuickLightDark();
+    showBanner(`Switched to '${next.label}'.`, "ok");
   });
 
-  $("open-snote-btn").addEventListener("click", triggerFileOpen);
-  $("drop-open-btn").addEventListener("click", triggerFileOpen);
+  $("open-snote-btn")?.addEventListener("click", triggerFileOpen);
+  $("drop-open-btn")?.addEventListener("click", triggerFileOpen);
+  $("refresh-library-btn")?.addEventListener("click", () => renderLibraryList());
 
-  $("browser-file-input").addEventListener("change", async (event) => {
+
+  // v1.2.0 Storage Cleanup Toggles
+  const bindToggle = (id, key, defaultOn) => {
+    const el = $(id);
+    if (!el) return;
+    const saved = localStorage.getItem(key);
+    el.checked = saved === null ? defaultOn : saved === "true";
+    el.addEventListener("change", () => {
+      localStorage.setItem(key, el.checked ? "true" : "false");
+    });
+  };
+  bindToggle("set-prune-frames", "autonotes.prune_frames.v1", true);
+  bindToggle("set-auto-del-audio", "autonotes.auto_del_audio.v1", true);
+  bindToggle("set-auto-clean-build", "autonotes.auto_clean_post_build.v1", false);
+
+  // v1.2.0 Export open .snote to exports/
+  $("reader-export-snote-btn")?.addEventListener("click", async () => {
+    if (!activePackage) return;
+    try {
+      const dest = await exportSingleFileToExports(activePackage.file_path, activePackage.file_name);
+      if (dest) {
+        showBanner(`Exported '${activePackage.file_name}' to ${dest}.`, "ok");
+      } else {
+        showBanner("Direct file export runs in the installed Windows .exe or Android .apk.", "warn");
+      }
+    } catch (err) {
+      showBanner(`Export failed: ${err.message || err}`, "err");
+    }
+  });
+
+  // v1.2.0 Full Backup & Restore (.zip)
+  $("backup-export-btn")?.addEventListener("click", async () => {
+    try {
+      const includeKeys = Boolean($("backup-include-keys")?.checked);
+      const snapshot = {
+        schema_version: "1.2",
+        exported_at: new Date().toISOString(),
+        settings: loadSettings(),
+        dev_mode: isDevModeEnabled(),
+        theme: JSON.parse(localStorage.getItem("autonotes.theme_studio.v1") || "null"),
+      };
+      if (includeKeys) {
+        snapshot.ai_router = JSON.parse(localStorage.getItem("autonotes.ai_router.v2") || "null");
+        snapshot.stt_config = JSON.parse(localStorage.getItem("autonotes.stt_config.v1") || "null");
+      }
+      const res = await exportFullBackupZip(JSON.stringify(snapshot, null, 2));
+      showBanner(`Full backup saved (${res.files_included} files, ${formatBytes(res.size_bytes)}) -> ${res.backup_path}`, "ok");
+    } catch (err) {
+      showBanner(`Backup export failed: ${err.message || err}`, "err");
+    }
+  });
+
+  $("backup-restore-btn")?.addEventListener("click", () => $("backup-restore-input")?.click());
+  $("backup-restore-input")?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const res = await restoreFullBackupFile(file);
+      if (res.settings_snapshot_json) {
+        try {
+          const snap = JSON.parse(res.settings_snapshot_json);
+          if (snap.settings) localStorage.setItem(SETTINGS_KEY, JSON.stringify(snap.settings));
+          if (snap.theme) localStorage.setItem("autonotes.theme_studio.v1", JSON.stringify(snap.theme));
+          if (snap.ai_router) localStorage.setItem("autonotes.ai_router.v2", JSON.stringify(snap.ai_router));
+          if (snap.stt_config) localStorage.setItem("autonotes.stt_config.v1", JSON.stringify(snap.stt_config));
+        } catch {
+          // ignore malformed snapshot
+        }
+      }
+      await renderLibraryList();
+      showBanner(`Restored ${res.files_restored} file(s) from '${file.name}'. Reloading Library...`, "ok");
+    } catch (err) {
+      showBanner(`Restore failed: ${err.message || err}`, "err");
+    }
+    e.target.value = "";
+  });
+
+  $("settings-demo-btn")?.addEventListener("click", async () => {
+    await loadBuiltInDemoNote(renderPackagePreview, showBanner);
+  });
+
+  $("set-dev-mode")?.addEventListener("change", (e) => {
+    const on = Boolean(e.target.checked);
+    applyDevMode(on);
+    showBanner(
+      on
+        ? "Developer Mode enabled — Runtime Info, Workspace Paths & Raw Inspector are now visible."
+        : "Developer Mode disabled — hidden technical diagnostics for a clean study UI.",
+      "ok"
+    );
+  });
+
+  $("browser-file-input")?.addEventListener("change", async (event) => {
     const file = event.target.files?.[0];
     await handleOpenBrowserFile(file);
     event.target.value = "";
   });
 
   const dropZone = $("drop-zone");
-  dropZone.addEventListener("dragover", (e) => {
+  dropZone?.addEventListener("dragover", (e) => {
     e.preventDefault();
     dropZone.classList.add("is-dragover");
   });
-  dropZone.addEventListener("dragleave", () => dropZone.classList.remove("is-dragover"));
-  dropZone.addEventListener("drop", async (e) => {
+  dropZone?.addEventListener("dragleave", () => dropZone.classList.remove("is-dragover"));
+  dropZone?.addEventListener("drop", async (e) => {
     e.preventDefault();
     dropZone.classList.remove("is-dragover");
     const file = e.dataTransfer?.files?.[0];
@@ -444,19 +602,19 @@ function wireEvents() {
     }
   });
 
-  $("payload-tabs").addEventListener("click", async (e) => {
+  $("payload-tabs")?.addEventListener("click", async (e) => {
     const btn = e.target.closest(".pill");
     if (btn && btn.dataset.entry) {
       await renderPayloadEntry(btn.dataset.entry);
     }
   });
 
-  $("clear-recent-btn").addEventListener("click", () => {
+  $("clear-recent-btn")?.addEventListener("click", () => {
     localStorage.removeItem(RECENT_KEY);
     renderRecent();
   });
 
-  $("settings-form").addEventListener("submit", (e) => {
+  $("settings-form")?.addEventListener("submit", (e) => {
     e.preventDefault();
     const updated = {
       batch_name: $("set-batch").value.trim(),
@@ -471,13 +629,12 @@ function wireEvents() {
     showBanner("Preferences saved locally on this device.", "ok");
   });
 
-  $("reset-settings-btn").addEventListener("click", () => {
+  $("reset-settings-btn")?.addEventListener("click", () => {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(DEFAULT_SETTINGS));
     populateSettingsForm(DEFAULT_SETTINGS);
     showBanner("Preferences reset to defaults.", "ok");
   });
 
-  // Re-check Android intent marker / pending opens whenever window regains focus.
   window.addEventListener("focus", () => {
     if (isTauriRuntime()) {
       drainPendingOpens().catch(() => {});
@@ -486,18 +643,27 @@ function wireEvents() {
 }
 
 async function init() {
-  applyTheme(localStorage.getItem(THEME_KEY) || "dark");
+  document.documentElement.dataset.platform = isAndroidRuntime() ? "android" : "desktop";
+  applyDevMode(isDevModeEnabled());
   populateSettingsForm(loadSettings());
-  renderRoadmap();
   renderRecent();
   wireEvents();
+
+  initThemeStudio(showBanner);
   await initCaptureUi(showBanner, loadSettings);
   await initDetectorUi(showBanner);
   await initSubtitlesUi(showBanner);
+  initSubtitleDownloadButton(showBanner);
+  await initSessionPickers(showBanner);
+  initCloudSyncUi(showBanner, renderLibraryList);
+  initAiRouterUi(showBanner);
   await initPipelineUi(showBanner, loadSettings);
   initNoteReaderUi(switchView);
-  initThemeStudio(showBanner);
   await initSearchUi(showBanner, switchView);
+  await initObsidianStudioUi(showBanner);
+  await initGraphViewUi(showBanner);
+  initTutorialUi(switchView, renderPackagePreview, showBanner);
+  await renderLibraryList();
 
   try {
     const info = await getAppInfo();
@@ -522,6 +688,7 @@ async function init() {
         ["Graphs", dirs.graph],
         ["Temp Captures", dirs.recordings_tmp],
         ["Exports", dirs.exports],
+        ["Backups", dirs.backups || "—"],
       ]);
     } else {
       renderKvList($("workspace-summary"), [
